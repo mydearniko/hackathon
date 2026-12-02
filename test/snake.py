@@ -3,14 +3,18 @@
 import os
 import random
 import select
+import sqlite3
 import sys
 import termios
 import tty
+from contextlib import closing
+from pathlib import Path
 from time import monotonic
 
 BOARD_SIZE = 16
 CELL_WIDTH = 2
 MIN_BOARD_SIZE = 6
+RECORD_FILE = Path(__file__).with_name(".snake-score.sqlite3")
 QUIT = frozenset((b"q", b"Q", "й".encode(), "Й".encode(), b"\x1b"))
 ENTER = (b"\n", b"\r")
 DIRECTIONS = {}
@@ -52,6 +56,24 @@ def step(snake, direction, food, width, height):
         return None, food
     snake = [head, *body]
     return snake, place_food(snake, width, height) if eating else food
+
+
+def high_score(points=0):
+    """Return the saved record, raising it if the current score is higher."""
+    try:
+        with closing(sqlite3.connect(RECORD_FILE, timeout=0.1)) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS record "
+                "(id INTEGER PRIMARY KEY CHECK (id = 1), points INTEGER NOT NULL)"
+            )
+            db.execute(
+                "INSERT INTO record VALUES (1, ?) "
+                "ON CONFLICT(id) DO UPDATE SET points = max(points, excluded.points)",
+                (points,),
+            )
+            return db.execute("SELECT points FROM record WHERE id = 1").fetchone()[0]
+    except sqlite3.Error:
+        return points
 
 
 class Terminal:
@@ -162,7 +184,7 @@ class Display:
 
 def play(screen):
     display = Display(screen)
-    best = 0
+    best = high_score()
 
     while True:
         rows, cols = screen.getmaxyx()
@@ -189,7 +211,8 @@ def play(screen):
             if rows < height + 5 or cols < width * CELL_WIDTH + 2:
                 break
             score = len(snake) - 3
-            best = max(best, score)
+            if score > best:
+                best = high_score(score)
             display.draw(snake, food, width, height, state, best)
             deadline = last_move + max(65, 160 - score * 4) / 1000
             timeout = min(0.1, max(0, deadline - monotonic())) if state == "playing" else 0.1
