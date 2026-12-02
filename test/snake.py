@@ -30,7 +30,12 @@ for letter, direction in zip(b"ABDC", ((0, -1), (0, 1), (-1, 0), (1, 0))):
     for prefix in (b"\x1b[", b"\x1bO"):
         DIRECTIONS[prefix + bytes([letter])] = direction
 
-KEYS = (*DIRECTIONS, *ENTER, *PAUSE, *(QUIT - {b"\x1b"}))
+DIFFICULTIES = {
+    b"1": ("Easy", 1.5),
+    b"2": ("Normal", 1.0),
+    b"3": ("Hard", 0.7),
+}
+KEYS = (*DIRECTIONS, *ENTER, *PAUSE, *DIFFICULTIES, *(QUIT - {b"\x1b"}))
 MESSAGES = {
     "ready": ("Enter to start | Q quit", "Enter"),
     "playing": ("Arrows / WASD | P pause | Q quit", "P pause"),
@@ -140,7 +145,7 @@ class Display:
         self.cells = {}
         self.labels = {}
 
-    def draw(self, snake, food, width, height, state, best):
+    def draw(self, snake, food, width, height, state, best, difficulty):
         rows, cols = self.screen.getmaxyx()
         layout = (rows, cols, width, height)
         top = (rows - height - 4) // 2
@@ -173,6 +178,9 @@ class Display:
         title = f"SNAKE   Score {score}   Best {best}"
         self.label(top, title if len(title) <= cols else f"{score}/{best}", cols)
         message, short = MESSAGES[state]
+        if state == "ready":
+            message = f"1 Easy / 2 Normal / 3 Hard | {difficulty} | {message}"
+            short = f"1/2/3: {difficulty}"
         self.label(top + height + 3, message if len(message) <= cols else short, cols)
         self.screen.refresh()
 
@@ -187,6 +195,7 @@ class Display:
 def play(screen):
     display = Display(screen)
     best = high_score()
+    difficulty, delay_multiplier = DIFFICULTIES[b"2"]
 
     while True:
         rows, cols = screen.getmaxyx()
@@ -216,8 +225,9 @@ def play(screen):
             score = len(snake) - 3
             if score > best:
                 best = high_score(score)
-            display.draw(snake, food, width, height, state, best)
-            deadline = last_move + max(65, 160 - score * 4) / 1000
+            display.draw(snake, food, width, height, state, best, difficulty)
+            delay = max(65, 160 - score * 4) * delay_multiplier / 1000
+            deadline = last_move + delay
             timeout = min(0.1, max(0, deadline - monotonic())) if state == "playing" else 0.1
             key = screen.get_key(timeout)
             if key in QUIT:
@@ -232,6 +242,8 @@ def play(screen):
                 paused_at = monotonic()
                 continue
             if state != "playing":
+                if state == "ready" and key in DIFFICULTIES:
+                    difficulty, delay_multiplier = DIFFICULTIES[key]
                 if key in ENTER:
                     if state != "ready":
                         break
