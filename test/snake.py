@@ -13,6 +13,7 @@ CELL_WIDTH = 2
 MIN_BOARD_SIZE = 6
 QUIT = frozenset((b"q", b"Q", "й".encode(), "Й".encode(), b"\x1b"))
 ENTER = (b"\n", b"\r")
+PAUSE = tuple(key.encode() for key in "pPзЗ")
 DIRECTIONS = {}
 for keys, direction in (
     ("wWцЦ", (0, -1)),
@@ -25,10 +26,11 @@ for letter, direction in zip(b"ABDC", ((0, -1), (0, 1), (-1, 0), (1, 0))):
     for prefix in (b"\x1b[", b"\x1bO"):
         DIRECTIONS[prefix + bytes([letter])] = direction
 
-KEYS = (*DIRECTIONS, *ENTER, *(QUIT - {b"\x1b"}))
+KEYS = (*DIRECTIONS, *ENTER, *PAUSE, *(QUIT - {b"\x1b"}))
 MESSAGES = {
     "ready": ("Enter to start | Q quit", "Enter"),
-    "playing": ("Arrows / WASD | Q quit", "WASD / Q"),
+    "playing": ("Arrows / WASD | P pause | Q quit", "P pause"),
+    "paused": ("Paused | P resume | Q quit", "Paused: P"),
     "lost": ("Game over | Enter retry | Q quit", "Lost"),
     "won": ("You win! | Enter retry | Q quit", "Won"),
 }
@@ -183,6 +185,7 @@ def play(screen):
         food = place_food(snake, width, height)
         state = "ready"
         last_move = 0
+        paused_at = 0
 
         while True:
             rows, cols = screen.getmaxyx()
@@ -196,6 +199,15 @@ def play(screen):
             key = screen.get_key(timeout)
             if key in QUIT:
                 return
+            if state == "paused":
+                if key in PAUSE:
+                    state = "playing"
+                    last_move += monotonic() - paused_at
+                continue
+            if state == "playing" and key in PAUSE:
+                state = "paused"
+                paused_at = monotonic()
+                continue
             if state != "playing":
                 if key in ENTER:
                     if state != "ready":
