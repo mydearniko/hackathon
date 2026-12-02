@@ -32,7 +32,7 @@ for letter, direction in zip(b"ABDC", ((0, -1), (0, 1), (-1, 0), (1, 0))):
 
 KEYS = (*DIRECTIONS, *ENTER, *PAUSE, *(QUIT - {b"\x1b"}))
 MESSAGES = {
-    "ready": ("Enter to start | Q quit", "Enter"),
+    "ready": ("Enter to playd | Q quit", "Enter"),
     "playing": ("Arrows / WASD | P pause | Q quit", "P pause"),
     "paused": ("Paused | P resume | Q quit", "Paused: P"),
     "lost": ("Game over | Enter retry | Q quit", "Lost"),
