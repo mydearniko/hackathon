@@ -1,12 +1,31 @@
 const rank = { free: 0, moderate: 1, high: 2, unknown: 3 };
+const lunchDish = /^(борщ|суп|котлет[аы]|паста|сэндвич|ролл|бургер|стрипсы|твистер|донер|шаурма|самса|лаваш с)(?:[\s,]|$)/iu;
+
+export function cheapestLunch(menu) {
+  let cheapest = null;
+  for (const dish of menu ?? []) {
+    if (lunchDish.test(dish.name) && (!cheapest || dish.price < cheapest.price)) {
+      cheapest = dish;
+    }
+  }
+  return cheapest;
+}
 
 export function sortPlaces(places, mode) {
   return [...places].sort((a, b) => {
     const load = rank[a.status] - rank[b.status];
     const distance = a.distance - b.distance;
-    return (mode === "distance" ? distance || load : load || distance)
-      || a.name.localeCompare(b.name, "ru");
+    const name = () => a.name.localeCompare(b.name, "ru");
+    if (mode === "price") {
+      const byPrice = (a.lunch?.price ?? Infinity) - (b.lunch?.price ?? Infinity);
+      return byPrice || name();
+    }
+    return (mode === "distance" ? distance || load : load || distance) || name();
   });
+}
+
+export function fitsLunchBudget(lunch, budget) {
+  return budget === null || (lunch !== null && lunch.price <= budget);
 }
 
 const metersLabel = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });

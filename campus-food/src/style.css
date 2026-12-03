@@ -1,8 +1,9 @@
 :root {
   font-family: "Inter Variable", Inter, Arial, sans-serif;
   color: var(--ink);
-  background: #F5F7F5;
+  background: var(--page-bg);
   font-synthesis: none;
+  --page-bg: #F5F7F5;
   --forest: #2C7068;
   --accent: #398D83;
   --accent-tint: #E8F2EF;
@@ -78,49 +79,66 @@ button:disabled {
   width: calc(100% - clamp(40px, 8.5vw, 150px));
   margin: 0 auto;
 }
-#root:has(> #overview) {
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.app-shell > main {
+  flex-shrink: 0;
 }
 #overview {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 100dvh;
   padding-bottom: 16px;
 }
 #overview > .map-panel {
   flex: none;
   height: clamp(370px, calc(100dvh - 194px), 780px);
 }
-.hero {
+.site-header {
+  flex: none;
+  padding: 18px 0 12px;
+  background: var(--page-bg);
+}
+.app-shell--admin .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.site-header-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto 131px;
+  grid-template-areas: "wordmark university role" "tagline university role";
   align-items: center;
-  gap: clamp(16px, 2.4vw, 36px);
-  padding: 18px 0 0;
+  column-gap: clamp(16px, 2.4vw, 36px);
+  row-gap: 5px;
 }
 .brand-name {
-  display: inline-block;
+  grid-area: wordmark;
+  margin: 0;
   color: var(--ink);
+  font-size: clamp(34px, 3.6vw, 52px);
   font-weight: 780;
   letter-spacing: -0.045em;
+  line-height: 1.02;
   white-space: nowrap;
 }
 .brand-name > span {
   color: var(--accent);
 }
-.hero h1 {
+.site-tagline {
+  grid-area: tagline;
   margin: 0;
-  font-size: clamp(34px, 3.6vw, 52px);
-  line-height: 1.02;
-}
-.hero p {
-  margin: 5px 0 0;
-  font-size: 13px;
   color: var(--muted);
+  font-size: 13px;
   line-height: 1.4;
 }
-.hero-art {
+.site-university-logo {
+  grid-area: university;
   display: block;
   width: clamp(90px, 9.5vw, 136px);
   height: auto;
@@ -221,10 +239,12 @@ button:disabled {
 .section-title > svg {
   color: var(--accent);
 }
+#map-title,
 h2,
 h3 {
   margin: 0;
 }
+#map-title,
 h2 {
   font-size: 19px;
   letter-spacing: -0.7px;
@@ -1084,6 +1104,7 @@ h2 {
   .section-title > svg {
     width: 16px;
   }
+  #map-title,
   h2 {
     font-size: 17px;
   }
@@ -1264,8 +1285,10 @@ h2 {
   }
 }
 .role-exit {
+  grid-area: role;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   min-height: 40px;
   padding: 0 11px;
@@ -1291,32 +1314,25 @@ h2 {
   #overview > .map-panel {
     height: clamp(350px, calc(100dvh - 184px), 620px);
   }
-  .hero {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .site-header {
+    padding: 10px 0;
+  }
+  .site-header-inner {
+    grid-template-columns: minmax(0, 1fr) 116px;
+    grid-template-rows: minmax(38px, auto) auto;
     grid-template-areas: "wordmark role" "tagline university";
     gap: 4px 8px;
-    padding-top: 10px;
   }
-  .hero-copy {
-    display: contents;
-  }
-  .hero h1 {
-    grid-area: wordmark;
+  .brand-name {
     font-size: clamp(27px, 8vw, 39px);
   }
-  .hero p {
-    grid-area: tagline;
-    margin: 0;
+  .site-tagline {
     font-size: 12px;
   }
-  .hero-art {
-    grid-area: university;
+  .site-university-logo {
     width: 55px;
     justify-self: end;
     margin-right: 2px;
-  }
-  .hero .role-exit {
-    grid-area: role;
   }
   .role-exit {
     min-height: 38px;

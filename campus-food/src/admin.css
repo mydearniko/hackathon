@@ -1,44 +1,8 @@
 .admin-page {
   --sold: #36825b;
   --discarded: #bf7427;
-  height: 100dvh;
-  overflow-y: auto;
   background: #F5F7F5;
   color: var(--ink);
-}
-.admin-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid var(--line);
-  background: #fff;
-}
-.admin-header-inner {
-  width: min(1240px, calc(100% - 40px));
-  min-height: 60px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  font-size: 21px;
-  line-height: 1.1;
-}
-.admin-brand img {
-  width: 92px;
-  height: auto;
-}
-.admin-brand small {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 11px;
 }
 .admin-shell {
   width: min(1000px, calc(100% - 40px));
@@ -492,21 +456,8 @@
   }
 }
 @media (max-width: 680px) {
-  .admin-header-inner,
   .admin-shell {
     width: calc(100% - 28px);
-  }
-  .admin-header-inner {
-    min-height: 54px;
-    gap: 8px;
-  }
-  .admin-brand {
-    font-size: 19px;
-  }
-  .admin-brand img {
-    width: clamp(52px, 13vw, 78px);
-  }
-  .admin-shell {
     padding-top: 22px;
   }
   .admin-charts {

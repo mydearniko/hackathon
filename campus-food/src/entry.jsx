@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { BRAND_TAGLINE, BrandName } from "./brand.jsx";
 import "./entry.css";
 
 export default function EntryScreen({ onEnter }) {
@@ -12,25 +11,6 @@ export default function EntryScreen({ onEnter }) {
 
   return (
     <main className="entry-page">
-      <header className="entry-header">
-        <div className="entry-header-inner">
-          <a className="entry-brand" href="#/" aria-label="ОбедРядом, на главную">
-            <img
-              src={import.meta.env.BASE_URL + "logo_small.svg"}
-              alt="СГТУ имени Гагарина Ю. А."
-            />
-            <span className="entry-wordmark">
-              <BrandName />
-              <small>{BRAND_TAGLINE}</small>
-            </span>
-          </a>
-          <p className="entry-header-note">
-            СГТУ им. Гагарина Ю. А.
-            <span>Политехническая, 77</span>
-          </p>
-        </div>
-      </header>
-
       <div className="entry-main">
         <form
           className="entry-form"
@@ -92,7 +72,7 @@ export default function EntryScreen({ onEnter }) {
       </div>
 
       <footer className="entry-footer">
-        <span>СГТУ имени Гагарина Ю. А.</span>
+        <span>СГТУ имени Гагарина Ю. А. · Политехническая, 77</span>
         <span>Учебный сервис · 2026</span>
       </footer>
     </main>
