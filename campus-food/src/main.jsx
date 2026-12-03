@@ -30,6 +30,7 @@ import {
   clock,
   evaluate,
   fetchHistory,
+  fetchMenus,
   firstPeak,
 } from "./load.js";
 import { useLive } from "./useLive.js";
@@ -57,6 +58,72 @@ const dateLabel = (day) =>
       year: "numeric",
     })
     .replace(/\s*г\.$/, "");
+const rubles = new Intl.NumberFormat("ru-RU", {
+  style: "currency",
+  currency: "RUB",
+  minimumFractionDigits: 0,
+});
+
+function VenueMenu({ selection, panelRef }) {
+  const [menus, setMenus] = useState(null);
+  const [error, setError] = useState(false);
+  const needsMenu = Boolean(selection && !selection.alternative);
+  useEffect(() => {
+    if (!needsMenu || menus) return;
+    const controller = new AbortController();
+    setError(false);
+    fetchMenus(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setMenus(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [needsMenu, menus]);
+
+  const dishes = needsMenu ? menus?.[selection.id] : null;
+  const Icon = (selection && icons[selection.id]) || Utensils;
+  return (
+    <aside id="venue-menu" className="venue-menu" ref={panelRef} aria-labelledby="venue-menu-title">
+      <div className="section-title">
+        <Icon size={20} aria-hidden="true" />
+        <h2 id="venue-menu-title">Меню</h2>
+      </div>
+      <div aria-live="polite">
+        {!selection ? (
+          <p>Выберите точку на карте или в списке ниже.</p>
+        ) : (
+          <>
+            <h3>{selection.name}</h3>
+            {dishes?.length ? (
+              <>
+                <p>Блюда и цены по архиву учебных чеков.</p>
+                <ul className="venue-dishes">
+                  {dishes.map(({ name, price }) => (
+                    <li key={name}>
+                      <span>{name}</span>
+                      <strong>{rubles.format(price)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>
+                {selection.alternative || dishes
+                  ? "Для этой точки нет меню."
+                  : error
+                    ? "Не удалось загрузить меню."
+                    : "Загружаем меню…"}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 function Badge({ status }) {
   return (
     <span className={"badge " + status}>
@@ -373,8 +440,10 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [focus, setFocus] = useState(null);
+  const [selectedPlace, setSelectedPlace] = useState(null);
   const help = useRef(null);
   const mapSection = useRef(null);
+  const menuSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
   const modeToggle = useRef(null);
@@ -505,16 +574,24 @@ function App() {
     chooseMinute(minute);
     setDay(value);
   }
-  function show(id) {
-    setFocus({ id });
-    mapSection.current?.scrollIntoView({
+  function choosePlace(place, fromCard = false) {
+    setSelectedPlace(place);
+    const stacked = window.matchMedia("(max-width: 700px)").matches;
+    const target = stacked ? menuSection.current : fromCard ? mapSection.current : null;
+    target?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",
-      block: "center",
+      block: stacked ? "nearest" : "center",
     });
   }
   const rows = demoMode ? evaluate(history, day, minute) : live.rows;
+  function show(id) {
+    const place = rows.find((row) => row.id === id);
+    if (!place) return;
+    setFocus({ id });
+    choosePlace(place, true);
+  }
   const allHigh = rows.every((p) => p.status === "high");
   return (
     <>
@@ -608,14 +685,22 @@ function App() {
                 : "Живые данные не подключены. Показаны точки без оценки загрузки."}
             </p>
           )}
-          <CampusMap rows={rows} focus={focus} demo={demoMode} />
-          <div className="legend" aria-label="Условные обозначения">
-            {Object.entries(STATUS).map(([key, v]) => (
-              <span className={key} key={key}>
-                <i />
-                {v}
-              </span>
-            ))}
+          <div className="map-menu-layout">
+            <div className="map-column">
+              <CampusMap
+                rows={rows}
+                focus={focus}
+                demo={demoMode}
+                selectedId={selectedPlace?.id}
+                onSelect={choosePlace}
+              />
+              <div className="legend" role="group" aria-label="Шкала загрузки">
+                {Object.entries(STATUS).map(([key, v]) => (
+                  <span key={key}>{v}</span>
+                ))}
+              </div>
+            </div>
+            <VenueMenu selection={selectedPlace} panelRef={menuSection} />
           </div>
         </section>
         <div

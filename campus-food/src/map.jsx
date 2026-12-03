@@ -25,7 +25,7 @@ export function nearbyPlaces() {
     .slice(0, 3);
 }
 
-export function CampusMap({ rows, focus, demo }) {
+export function CampusMap({ rows, focus, demo, selectedId, onSelect }) {
   const [unavailable, setUnavailable] = useState(false);
   const fail = useCallback(() => setUnavailable(true), []);
   const altPlaces = useMemo(() => nearbyPlaces(), []);
@@ -49,6 +49,8 @@ export function CampusMap({ rows, focus, demo }) {
           alternativesActive={alternativesActive}
           focus={focus}
           demo={demo}
+          selectedId={selectedId}
+          onSelect={onSelect}
           onFail={fail}
         />
       )}
