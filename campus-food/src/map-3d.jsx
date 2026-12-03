@@ -60,6 +60,8 @@ export default function CampusMap3D({
     drag = useRef(null),
     pinch = useRef(null);
   const [ready, setReady] = useState(false);
+  const [hoverKey, setHoverKey] = useState(null);
+  const [focusKey, setFocusKey] = useState(null);
   failRef.current = onFail;
   originRef.current = origin;
   routeRef.current = route;
@@ -89,8 +91,8 @@ export default function CampusMap3D({
     [pointItems, alternativeItems],
   );
   const popupItem =
-    preview?.mode === "hover" || preview?.mode === "focus"
-      ? pinItems.find((item) => item.key === preview.id)
+    hoverKey || focusKey
+      ? pinItems.find((item) => item.key === (hoverKey ?? focusKey))
       : null;
   itemsRef.current = pinItems;
   popupItemRef.current = popupItem;
@@ -509,12 +511,6 @@ export default function CampusMap3D({
     setPreview({ id: item.key, place: item.place, mode, trigger });
   }
 
-  function endPreview(id, mode) {
-    setPreview((current) =>
-      current?.id === id && current.mode === mode ? null : current,
-    );
-  }
-
   return (
     <div ref={hostRef} className="map-3d" data-picking-origin={pickingOrigin}>
       <canvas
@@ -590,25 +586,22 @@ export default function CampusMap3D({
                       : "")
               }
               onPointerEnter={(event) => {
-                if (
-                  event.pointerType === "mouse" &&
-                  !event.buttons &&
-                  (!preview || isBrief(preview.mode))
-                )
-                  openPreview(item, "hover");
+                if (event.pointerType === "mouse" && !event.buttons)
+                  setHoverKey(item.key);
               }}
-              onPointerLeave={() => endPreview(item.key, "hover")}
+              onPointerLeave={() =>
+                setHoverKey((current) => (current === item.key ? null : current))
+              }
               onPointerDown={(event) => {
                 markerPointer.current = event.pointerType;
               }}
               onFocus={(event) => {
-                if (
-                  event.currentTarget.matches(":focus-visible") &&
-                  (!preview || isBrief(preview.mode))
-                )
-                  openPreview(item, "focus");
+                if (event.currentTarget.matches(":focus-visible"))
+                  setFocusKey(item.key);
               }}
-              onBlur={() => endPreview(item.key, "focus")}
+              onBlur={() =>
+                setFocusKey((current) => (current === item.key ? null : current))
+              }
               onClick={(event) => {
                 if (event.detail === 0) {
                   openPreview(item, "keyboard", event.currentTarget);

@@ -123,6 +123,26 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
     return matrix;
   };
 
+  const profiles = [];
+  for (let minute = START; minute <= END; minute += STEP) {
+    const canteenValues = [];
+    const cafeValues = [];
+    for (const day of common) {
+      const canteenValue = flow(canteen.id, day, minute);
+      const cafeValue = flow(pointId, day, minute);
+      if (canteenValue == null || cafeValue == null) continue;
+      canteenValues.push(canteenValue);
+      cafeValues.push(cafeValue);
+    }
+    profiles.push({
+      minute,
+      canteen: canteenValues.length
+        ? round(mean(canteenValues), 2)
+        : null,
+      cafe: cafeValues.length ? round(mean(cafeValues), 2) : null,
+    });
+  }
+
   const lags = [];
   for (const day of common) {
     const minutes = [];
@@ -287,6 +307,7 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
         [canteen.name]: heat(canteen.id),
         [point.name]: heat(point.id),
       },
+      profiles,
       lags,
       medianLag,
       samples: [high.length, other.length],
@@ -295,5 +316,129 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
       dishes,
       rules,
     },
+  };
+}
+
+export const PREP_WINDOW_DAYS = 10;
+export const PREP_TARGET = 0.05;
+
+// A preparation plan is deliberately descriptive: it compares what was cooked,
+// sold and written off over the recent window and recommends a daily delta.
+// It does not promise that the delta is achievable on every single day.
+export function buildPrepPlan(
+  dashboard,
+  pointId,
+  { windowDays = PREP_WINDOW_DAYS, target = PREP_TARGET } = {},
+) {
+  const pointData = dashboard?.points?.[pointId];
+  const waste = pointData?.waste;
+  if (!waste?.byDay?.size) return null;
+
+  const dates = [...waste.byDay.keys()].sort().slice(-windowDays);
+  if (!dates.length) return null;
+  const dishes = waste.dishes ?? [];
+
+  const rows = dishes.map((dish) => {
+    let prepared = 0;
+    let written = 0;
+    let cost = 0;
+    let costKnown = true;
+    let sold = 0;
+    let revenue = 0;
+    let days = 0;
+
+    for (const day of dates) {
+      const row = waste.byDay.get(day)?.get(dish);
+      if (!row?.preparedKnown) continue;
+      days += 1;
+      prepared += row.prepared;
+      written += row.portions;
+      if (row.cost == null) costKnown = false;
+      else cost += row.cost;
+      for (const sale of pointData.salesByDay?.get(day) ?? []) {
+        if (sale.dish !== dish) continue;
+        sold += sale.quantity;
+        revenue += sale.revenue;
+      }
+    }
+
+    if (!days || prepared <= 0) {
+      return {
+        dish,
+        days,
+        prepared: 0,
+        sold: 0,
+        written: 0,
+        rate: null,
+        recommendation: "no-data",
+        delta: 0,
+        effectRub: 0,
+        reason: "Нет данных о приготовлении",
+      };
+    }
+
+    const preparedAvg = prepared / days;
+    const writtenAvg = written / days;
+    const soldAvg = sold / days;
+    const rate = written / prepared;
+    const unitCost = costKnown && written ? cost / written : null;
+    const unitPrice = sold ? revenue / sold : null;
+    let recommendation;
+    let delta = 0;
+    let effectRub = 0;
+    let reason;
+
+    if (rate > target + 1e-9) {
+      recommendation = "less";
+      delta = Math.max(
+        1,
+        Math.round(writtenAvg - target * preparedAvg),
+      );
+      effectRub = unitCost == null ? 0 : Math.round((delta * unitCost) / 100);
+      reason = `Списания ${Math.round(rate * 100)}% > ${Math.round(target * 100)}%: минус ${delta} порц./день`;
+    } else if (written === 0 && sold >= prepared) {
+      recommendation = "more";
+      delta = Math.max(1, Math.round(preparedAvg * 0.05));
+      effectRub = unitPrice == null ? 0 : Math.round((delta * unitPrice) / 100);
+      reason = `Списаний нет, продано всё: плюс ${delta} порц./день`;
+    } else if (written === 0) {
+      recommendation = "check";
+      reason =
+        "Списаний нет, но продано меньше приготовленного — проверить данные";
+    } else {
+      recommendation = "ok";
+      reason = `Списания ${Math.round(rate * 100)}% — в норме`;
+    }
+
+    return {
+      dish,
+      days,
+      prepared: round(preparedAvg, 1),
+      sold: round(soldAvg, 1),
+      written: round(writtenAvg, 1),
+      rate: round(rate, 3),
+      recommendation,
+      delta,
+      effectRub,
+      reason,
+    };
+  });
+
+  const order = { less: 0, more: 1, check: 2, ok: 3, "no-data": 4 };
+  rows.sort(
+    (a, b) =>
+      order[a.recommendation] - order[b.recommendation] ||
+      b.effectRub - a.effectRub ||
+      a.dish.localeCompare(b.dish, "ru"),
+  );
+
+  return {
+    pointId,
+    estimated: Boolean(pointData.estimatedProduction),
+    period: [dates[0], dates.at(-1)],
+    days: dates.length,
+    windowDays,
+    target,
+    rows,
   };
 }
