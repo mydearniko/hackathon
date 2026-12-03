@@ -1,176 +1,109 @@
-import React, { useEffect, useRef } from "react";
-import { LocateFixed, Plus, Minus } from "lucide-react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import React, { useCallback, useMemo, useState } from "react";
+import { Store } from "lucide-react";
 import geography from "./data/geography.json";
-import { STATUS } from "./load.js";
-import { drawBase, mapView } from "./basemap.js";
+import CampusMap3D from "./map-3d.jsx";
+import "./map-3d.css";
 
 export const geo = geography;
+
+const EARTH_RADIUS = 6371000;
+const RAD = Math.PI / 180;
+
+function distanceTo(a, b) {
+  const dLat = (b[0] - a[0]) * RAD;
+  const dLng = (b[1] - a[1]) * RAD;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h));
+}
+
 export function nearbyPlaces() {
-  const center = L.latLng(geo.center);
   return geo.nearby
-    .map((p) => ({ ...p, distance: center.distanceTo(p.coordinates) }))
+    .map((p) => ({ ...p, distance: distanceTo(geo.center, p.coordinates) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 3);
 }
 
-const glyphs = {
-  canteen: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-4 3-5 7-5 11h5"/>',
-  entrance:
-    '<path d="m3 12 7-8a3 3 0 0 1 4 0l7 8v3H3zM4 15l3 2 3-2 4 2 3-2 3 1M3 19h18"/>',
-  coffee:
-    '<path d="M3 9h13v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM16 10h2a3 3 0 1 1 0 6h-2M6 3l1 3m4-3 1 3"/>',
-};
-function markerIcon(p) {
-  const root = document.createElement("div");
-  root.className = "pin-content " + p.status + " pin-" + p.id;
-  const symbol = document.createElement("div");
-  symbol.className = "pin-symbol";
-  symbol.innerHTML =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
-    glyphs[p.id] +
-    "</svg>";
-  const label = document.createElement("span");
-  label.className = "pin-label";
-  label.textContent = p.name;
-  root.append(symbol, label);
-  return L.divIcon({
-    className: "venue-marker",
-    html: root,
-    iconSize: [34, 40],
-    iconAnchor: [17, 39],
-    popupAnchor: [0, -38],
-  });
-}
-function popup(p, demo) {
-  const box = document.createElement("div");
-  box.className = "venue-popup";
-  const name = document.createElement("strong");
-  name.textContent = p.name;
-  const status = document.createElement("span");
-  status.className = "badge " + p.status;
-  status.append(document.createElement("i"), STATUS[p.status]);
-  const time = document.createElement("small");
-  time.textContent = p.updated
-    ? (demo ? "Время оценки: " : "Наблюдение: ") + p.updated
-    : "Время обновления неизвестно";
-  box.append(name, status, time);
-  if (demo && p.lastReceipt) {
-    const receipt = document.createElement("small");
-    receipt.textContent = "Последний чек: " + p.lastReceipt;
-    box.append(receipt);
-  }
-  return box;
-}
-
 export function CampusMap({ rows, focus, demo }) {
-  const node = useRef(null),
-    mapRef = useRef(null),
-    markers = useRef({}),
-    last = useRef({});
-  useEffect(() => {
-    const map = L.map(node.current, {
-      zoomControl: false,
-      attributionControl: true,
-      scrollWheelZoom: false,
-      zoomSnap: 0.25,
-      zoomDelta: 0.5,
-      minZoom: 15,
-      maxZoom: 19,
-      preferCanvas: true,
-    });
-    mapRef.current = map;
-    map.attributionControl.setPrefix(false);
-    drawBase(map);
-    mapView(map);
-    const resize = new ResizeObserver(() => {
-      map.invalidateSize();
-      mapView(map);
-    });
-    resize.observe(node.current);
-    return () => {
-      resize.disconnect();
-      map.remove();
-      markers.current = {};
-      last.current = {};
-      mapRef.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    const map = mapRef.current;
-    for (const p of rows) {
-      const key = [p.status, p.updated, p.lastReceipt].join("|");
-      if (last.current[p.id] === key) continue;
-      const coords = geo.points[p.id];
-      let m = markers.current[p.id];
-      if (!m) {
-        m = L.marker(coords, {
-          icon: markerIcon(p),
-          alt: p.name,
-          title: p.name,
-          riseOnHover: true,
-        }).addTo(map);
-        m.bindPopup(popup(p, demo), {
-          closeButton: true,
-          autoPanPadding: [18, 15],
-          maxWidth: 215,
-        });
-        markers.current[p.id] = m;
-      } else {
-        m.setIcon(markerIcon(p));
-        m.setPopupContent(popup(p, demo));
-      }
-      const el = m.getElement();
-      el.setAttribute("aria-label", p.name + ", " + STATUS[p.status]);
-      last.current[p.id] = key;
-    }
-  }, [rows, demo]);
-  useEffect(() => {
-    if (!focus) return;
-    const m = markers.current[focus.id];
-    if (m) {
-      mapRef.current.panInside(m.getLatLng(), {
-        padding: [65, 60],
-        animate: false,
-      });
-      m.openPopup();
-    }
-  }, [focus]);
+  const [unavailable, setUnavailable] = useState(false);
+  const fail = useCallback(() => setUnavailable(true), []);
+  const altPlaces = useMemo(() => nearbyPlaces(), []);
+  const alternativesActive =
+    rows.length > 0 && rows.every((p) => p.status === "high");
+
   return (
     <div className="map-wrap">
-      <div
-        ref={node}
-        className="map-canvas"
-        aria-label="Интерактивная карта кампуса СГТУ"
-      />
-      <div className="map-tools">
-        <div>
-          <button
-            aria-label="Приблизить карту"
-            title="Приблизить"
-            onClick={() => mapRef.current.zoomIn()}
-          >
-            <Plus size={17} />
-          </button>
-          <button
-            aria-label="Отдалить карту"
-            title="Отдалить"
-            onClick={() => mapRef.current.zoomOut()}
-          >
-            <Minus size={17} />
-          </button>
+      {unavailable ? (
+        <div className="map-3d-fallback" role="status">
+          <strong>3D-карта недоступна</strong>
+          <span>
+            Браузер не может показать трёхмерную сцену. Точки и альтернативы
+            доступны в списке рядом.
+          </span>
         </div>
-        <button
-          aria-label="Показать весь кампус"
-          title="Весь кампус"
-          onClick={() => {
-            mapRef.current.closePopup();
-            mapView(mapRef.current);
-          }}
-        >
-          <LocateFixed size={17} />
-        </button>
+      ) : (
+        <CampusMap3D
+          points={rows}
+          alternatives={altPlaces}
+          alternativesActive={alternativesActive}
+          focus={focus}
+          demo={demo}
+          onFail={fail}
+        />
+      )}
+      <span
+        className="map-alternatives"
+        data-visible={alternativesActive}
+        aria-hidden={alternativesActive ? undefined : "true"}
+      >
+        <Store size={13} />
+        Показаны альтернативы рядом
+      </span>
+      <div className="map-foot">
+        <div className="map-sources">
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+          >
+            © OpenStreetMap
+          </a>
+          <a
+            href="https://www.copernicus.eu/en/access-data/copernicus-dem"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Copernicus GLO‑30
+          </a>
+          <details className="map-credit">
+            <summary aria-label="Точные условия использования данных">
+              Условия
+            </summary>
+            <div>
+              <p>
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  © участники OpenStreetMap
+                </a>
+                , лицензия ODbL 1.0.
+              </p>
+              <p>
+                produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and
+                © Airbus Defence and Space GmbH 2014-2018 provided under
+                COPERNICUS by the European Union and ESA; all rights reserved.
+              </p>
+              <p>
+                The organisations in charge of the Copernicus programme by law
+                or by delegation do not incur any liability for any use of the
+                Copernicus WorldDEM-30.
+              </p>
+            </div>
+          </details>
+        </div>
       </div>
     </div>
   );

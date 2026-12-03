@@ -13,12 +13,12 @@ import {
   ChevronDown,
   Play,
   Pause,
+  Repeat2,
   ChartNoAxesColumnIncreasing,
   History,
   Map as MapIcon,
   X,
   University,
-  Radio,
   Store,
   ChevronRight,
 } from "lucide-react";
@@ -33,12 +33,17 @@ import {
   firstPeak,
 } from "./load.js";
 import { useLive } from "./useLive.js";
+import { log, installLogging } from "./logger.js";
 import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
 const icons = { canteen: UtensilsCrossed, entrance: Sandwich, coffee: Coffee };
 const api = import.meta.env.VITE_LIVE_API_URL?.trim();
+const INITIAL_MINUTE = 725;
+const DEMO_STEP_MS = 650;
+const DEMO_PEAK_STEP_MS = 1700;
+const timelineOffset = (minute) => `${((minute - START) / (END - START)) * 100}%`;
 const minutes = Array.from(
   { length: (END - START) / STEP + 1 },
   (_, i) => START + i * STEP,
@@ -61,7 +66,7 @@ function Badge({ status }) {
   );
 }
 
-function Timeline({ history, day, minute, change }) {
+function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
       minutes.map((t) =>
@@ -80,6 +85,13 @@ function Timeline({ history, day, minute, change }) {
             className={minutes[i] <= minute ? "past" : ""}
           />
         ))}
+      </div>
+      <div className="playhead-track" aria-hidden="true">
+        <span
+          className="playhead"
+          ref={playhead}
+          style={{ left: timelineOffset(minute) }}
+        />
       </div>
       <input
         type="range"
@@ -107,90 +119,137 @@ function DemoPanel({
   onPlay,
   playing,
   paused,
+  playhead,
   error,
+  onClose,
+  panelRef,
+  headingRef,
 }) {
   const dates = Object.keys(history?.days ?? {}).sort();
+  const ready = Boolean(history && day);
   return (
-    <aside className="panel demo-panel" id="demo-panel">
+    <section
+      className="panel demo-panel"
+      id="demo-panel"
+      ref={panelRef}
+      aria-labelledby="demo-title"
+    >
       <div className="demo-heading">
         <span className="square">
-          <SlidersHorizontal size={20} />
+          <SlidersHorizontal size={20} aria-hidden="true" />
         </span>
-        <h2>Панель демо</h2>
+        <h2 id="demo-title" ref={headingRef} tabIndex={-1}>
+          Демо
+        </h2>
+        <span className="demo-label">
+          <History size={15} aria-hidden="true" />
+          Исторические данные
+        </span>
+        <button type="button" className="demo-close" onClick={onClose}>
+          <X size={14} aria-hidden="true" />
+          Скрыть демо
+        </button>
       </div>
-      <div className="demo-label">
-        <History size={15} />
-        Демо по историческим данным
-      </div>
-      <div className="inputs">
-        <label>
-          Дата
-          <div className="select-box">
-            <CalendarDays />
-            <select
-              aria-label="Дата"
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-            >
-              {dates.map((v) => (
-                <option key={v} value={v}>
-                  {dateLabel(v)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
+      {ready ? (
+        <>
+          <div className="inputs">
+            <label>
+              Дата
+              <div className="select-box">
+                <CalendarDays aria-hidden="true" />
+                <select
+                  aria-label="Дата"
+                  value={day}
+                  onChange={(e) => setDay(e.target.value)}
+                >
+                  {dates.map((v) => (
+                    <option key={v} value={v}>
+                      {dateLabel(v)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
+            <label>
+              Время
+              <div className="select-box">
+                <Clock3 aria-hidden="true" />
+                <select
+                  aria-label="Время"
+                  value={minute}
+                  onChange={(e) => setMinute(+e.target.value)}
+                >
+                  {minutes.map((v) => (
+                    <option key={v} value={v}>
+                      {clock(v)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
           </div>
-        </label>
-        <label>
-          Время
-          <div className="select-box">
-            <Clock3 />
-            <select
-              aria-label="Время"
-              value={minute}
-              onChange={(e) => setMinute(+e.target.value)}
-            >
-              {minutes.map((v) => (
-                <option key={v} value={v}>
-                  {clock(v)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
+          <div className="demo-chart">
+            <div className="chart-label">
+              <span>Поток чеков</span>
+              <span>За день</span>
+            </div>
+            <Timeline
+              history={history}
+              day={day}
+              minute={minute}
+              playhead={playhead}
+              change={setMinute}
+            />
           </div>
-        </label>
-      </div>
-      <div className="chart-label">
-        <span>Поток чеков</span>
-        <span>За день</span>
-      </div>
-      <Timeline
-        history={history}
-        day={day}
-        minute={minute}
-        change={setMinute}
-      />
-      <button className="play" disabled={!history} onClick={onPlay}>
-        {playing ? (
-          <Pause size={17} fill="currentColor" />
-        ) : (
-          <Play size={16} fill="currentColor" />
-        )}
-        {playing
-          ? "Пауза"
-          : paused
-            ? "Продолжить воспроизведение"
-            : "Воспроизвести обеденный пик"}
-      </button>
-      <p className="step">
-        <Clock3 size={14} />
-        {error
-          ? "Не удалось прочитать CSV"
-          : !history
-            ? "Загружаем чеки…"
-            : "Шаг воспроизведения — 5 минут"}
-      </p>
-    </aside>
+          <div className="demo-playback">
+            <button type="button" className="play" onClick={onPlay}>
+              <span className="play-icon" aria-hidden="true">
+                <Pause
+                  className={playing ? "is-on" : ""}
+                  size={17}
+                  fill="currentColor"
+                />
+                <Play
+                  className={playing ? "" : "is-on"}
+                  size={16}
+                  fill="currentColor"
+                />
+              </span>
+              {playing
+                ? "Пауза"
+                : paused
+                  ? "Продолжить воспроизведение"
+                  : "Запустить демо"}
+            </button>
+            <p className={playing ? "step loop active" : "step loop"}>
+              <Repeat2 size={15} aria-hidden="true" />
+              {paused ? "На паузе" : "По кругу"}
+              <span aria-hidden="true">·</span>
+              <span>
+                {clock(START)}–{clock(END)}
+              </span>
+            </p>
+          </div>
+        </>
+      ) : (
+        <p className="step" role="status">
+          {error ? (
+            <>
+              <Info size={14} aria-hidden="true" />
+              Не удалось загрузить исторические данные. Закройте демо и
+              откройте снова.
+            </>
+          ) : (
+            <>
+              <Clock3 size={14} aria-hidden="true" />
+              Загружаем исторические данные…
+            </>
+          )}
+        </p>
+      )}
+    </section>
   );
 }
 function Card({ point, history, day, minute, show, live }) {
@@ -283,60 +342,168 @@ function Nearby() {
     </section>
   );
 }
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    log.error("Ошибка интерфейса: " + error.message, {
+      stack: error.stack,
+      componentStack: info.componentStack,
+    });
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="fatal panel" role="alert">
+        <h1>Что-то пошло не так</h1>
+        <p>Ошибка записана в журнал. Обновите страницу, чтобы продолжить.</p>
+        <button onClick={() => window.location.reload()}>Перезагрузить</button>
+      </div>
+    );
+  }
+}
 function App() {
-  const [history, setHistory] = useState(null),
-    [error, setError] = useState(false);
-  const [day, setDay] = useState("2026-11-20"),
-    [minute, setMinute] = useState(725);
-  const [playing, setPlaying] = useState(false),
-    [paused, setPaused] = useState(false);
+  const [mode, setMode] = useState("student");
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState(false);
+  const [day, setDay] = useState("2026-11-20");
+  const [minute, setMinute] = useState(INITIAL_MINUTE);
+  const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [focus, setFocus] = useState(null);
-  const help = useRef(null),
-    mapSection = useRef(null);
+  const help = useRef(null);
+  const mapSection = useRef(null);
+  const demoPanel = useRef(null);
+  const demoHeading = useRef(null);
+  const modeToggle = useRef(null);
+  const returnFocus = useRef(false);
+  const demoPosition = useRef(INITIAL_MINUTE);
+  const playhead = useRef(null);
   const live = useLive(api);
+  const demoMode = mode === "demo";
+  const ready = Boolean(history && day);
   useEffect(() => {
-    if (api) return;
+    if (!demoMode || history) return;
     const controller = new AbortController();
+    let active = true;
+    setError(false);
     fetchHistory(controller.signal)
       .then((h) => {
-        if (!Object.keys(h.days).length) throw new Error("Пустой архив");
+        if (!active) return;
+        const dates = Object.keys(h.days).sort();
+        if (!dates.length) throw new Error("Пустой архив");
         setHistory(h);
-        setDay((d) => (h.days[d] ? d : Object.keys(h.days).sort()[0]));
+        setDay((d) => (d && h.days[d] ? d : dates[0]));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+        if (active && !controller.signal.aborted) setError(true);
       });
-    return () => controller.abort();
-  }, []);
-  const peak = useMemo(() => firstPeak(history, day), [history, day]);
-  const peakEnd = Math.min(END, (peak ?? END) + 15);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [demoMode, history]);
   useEffect(() => {
-    if (!playing) return;
-    if (minute >= peakEnd) {
-      setPlaying(false);
-      setPaused(false);
+    if (!demoMode) return;
+    const heading = demoHeading.current;
+    if (heading) heading.focus({ preventScroll: true });
+    demoPanel.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+      block: "start",
+    });
+  }, [demoMode]);
+  useEffect(() => {
+    if (demoMode || !returnFocus.current) return;
+    returnFocus.current = false;
+    modeToggle.current?.focus();
+  }, [demoMode]);
+  const peak = useMemo(() => firstPeak(history, day), [history, day]);
+  useEffect(() => {
+    if (!playing || !demoMode || !ready) return;
+    const cursor = playhead.current;
+    if (!cursor) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let previous = performance.now();
+    let frame;
+    let shownMinute = Math.floor(demoPosition.current / STEP) * STEP;
+
+    function advance(now) {
+      if (!cursor.isConnected) return;
+      const current = demoPosition.current;
+      const atPeak = peak != null && current >= peak && current < peak + STEP;
+      const elapsed = Math.min(100, Math.max(0, now - previous));
+      const stepDuration = atPeak ? DEMO_PEAK_STEP_MS : DEMO_STEP_MS;
+      let next = current + (elapsed * STEP) / stepDuration;
+      // Give the last sample the same screen time as any other five-minute slot.
+      if (next >= END + STEP) next = START + next - END - STEP;
+      previous = now;
+      demoPosition.current = next;
+
+      // The playhead moves each frame; receipts and the map use five-minute samples.
+      const sample = Math.floor(next / STEP) * STEP;
+      if (!reducedMotion.matches || sample !== shownMinute) {
+        cursor.style.left = timelineOffset(
+          reducedMotion.matches ? sample : Math.min(next, END),
+        );
+      }
+      if (sample !== shownMinute) {
+        shownMinute = sample;
+        setMinute(sample);
+      }
+      frame = requestAnimationFrame(advance);
+    }
+
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, demoMode, ready, peak]);
+  function toggleDemo() {
+    if (demoMode) {
+      closeDemo(false);
       return;
     }
-    const timer = setTimeout(
-      () => setMinute((t) => Math.min(peakEnd, t + STEP)),
-      1800,
-    );
-    return () => clearTimeout(timer);
-  }, [playing, minute, peakEnd]);
+    setPlaying(false);
+    setError(false);
+    demoPosition.current = minute;
+    setFocus(null);
+    setMode("demo");
+  }
+  function closeDemo(restoreFocus = true) {
+    setPlaying(false);
+    setPaused((p) => p || playing);
+    demoPosition.current = minute;
+    setFocus(null);
+    returnFocus.current = restoreFocus;
+    setMode("student");
+  }
   function play() {
+    if (!ready) return;
     if (playing) {
       setPlaying(false);
       setPaused(true);
+      demoPosition.current = minute;
+      if (playhead.current)
+        playhead.current.style.left = timelineOffset(minute);
       return;
     }
-    if (!paused) setMinute(peak == null ? START : Math.max(START, peak - 10));
+    demoPosition.current = minute;
+    if (playhead.current) playhead.current.style.left = timelineOffset(minute);
     setPlaying(true);
     setPaused(false);
   }
-  function select(setter, value) {
+  function chooseMinute(value) {
     setPlaying(false);
     setPaused(false);
-    setter(value);
+    demoPosition.current = value;
+    if (playhead.current) playhead.current.style.left = timelineOffset(value);
+    setMinute(value);
+  }
+  function chooseDay(value) {
+    chooseMinute(minute);
+    setDay(value);
   }
   function show(id) {
     setFocus({ id });
@@ -347,7 +514,8 @@ function App() {
       block: "center",
     });
   }
-  const rows = api ? live.rows : evaluate(history, day, minute);
+  const rows = demoMode ? evaluate(history, day, minute) : live.rows;
+  const allHigh = rows.every((p) => p.status === "high");
   return (
     <>
       <header className="top">
@@ -363,10 +531,21 @@ function App() {
               <MapIcon size={16} />
               Обзор кампуса
             </a>
-            <button onClick={() => help.current?.showModal()}>
+            <button type="button" onClick={() => help.current?.showModal()}>
               <Info size={16} />О сервисе
             </button>
           </nav>
+          <button
+            ref={modeToggle}
+            type="button"
+            className="mode-toggle"
+            aria-expanded={demoMode}
+            aria-controls={demoMode ? "demo-panel" : undefined}
+            onClick={toggleDemo}
+          >
+            <History size={16} aria-hidden="true" />
+            Демо
+          </button>
           <span className="city">
             <MapPin size={16} />
             Саратов
@@ -387,69 +566,67 @@ function App() {
           </div>
           <img src={import.meta.env.BASE_URL + "lunch.jpg"} alt="" className="hero-art" />
         </section>
-        <div className="dashboard">
-          <section
-            className="map-panel panel"
-            ref={mapSection}
-            aria-label="Карта кампуса"
-          >
-            <div className="map-heading">
-              <div className="section-title">
-                <MapIcon size={21} />
-                <h2>Карта кампуса</h2>
-              </div>
-              <span className="approx">
-                <Info size={13} />
-                Расположение примерное
-              </span>
-            </div>
-            <CampusMap rows={rows} focus={focus} demo={!api} />
-            {!api && (
-              <a className="mobile-demo" href="#demo-panel">
-                <History size={13} />
-                <span>Демо по историческим данным</span>
-                <strong>
-                  {day.slice(-2)}.{day.slice(5, 7)} · {clock(minute)}
-                </strong>
-              </a>
-            )}
-            <div className="legend" aria-label="Условные обозначения">
-              {Object.entries(STATUS).map(([key, v]) => (
-                <span className={key} key={key}>
-                  <i />
-                  {v}
-                </span>
-              ))}
-            </div>
-          </section>
-          {api ? (
-            <aside className="panel live-panel">
-              <div className="section-title">
-                <Radio />
-                <h2>Живые данные</h2>
-              </div>
-              <p>Обновление каждые 30 секунд</p>
-              <p>
-                {live.failed
-                  ? "Источник временно недоступен."
-                  : "Время наблюдения указано на метках."}
-              </p>
-            </aside>
-          ) : (
+        <div className={"demo-wrap" + (demoMode ? " open" : "")} inert={!demoMode}>
+          <div className="demo-clip">
             <DemoPanel
               history={history}
               day={day}
               minute={minute}
-              setDay={(v) => select(setDay, v)}
-              setMinute={(v) => select(setMinute, v)}
+              setDay={chooseDay}
+              setMinute={chooseMinute}
               onPlay={play}
               playing={playing}
               paused={paused}
+              playhead={playhead}
               error={error}
+              onClose={() => closeDemo(true)}
+              panelRef={demoPanel}
+              headingRef={demoHeading}
             />
-          )}
+          </div>
         </div>
-        {rows.every((p) => p.status === "high") && <Nearby />}
+        <section
+          className="map-panel panel"
+          ref={mapSection}
+          aria-label="Карта кампуса"
+        >
+          <div className="map-heading">
+            <div className="section-title">
+              <MapIcon size={21} />
+              <h2>Карта кампуса</h2>
+            </div>
+            <span className="approx">
+              <Info size={13} />
+              Расположение примерное
+            </span>
+          </div>
+          {!demoMode && (!api || live.failed) && (
+            <p className="student-status" role="status">
+              <Info size={13} aria-hidden="true" />
+              {api
+                ? "Источник живых данных недоступен. Показаны точки без оценки загрузки."
+                : "Живые данные не подключены. Показаны точки без оценки загрузки."}
+            </p>
+          )}
+          <CampusMap rows={rows} focus={focus} demo={demoMode} />
+          <div className="legend" aria-label="Условные обозначения">
+            {Object.entries(STATUS).map(([key, v]) => (
+              <span className={key} key={key}>
+                <i />
+                {v}
+              </span>
+            ))}
+          </div>
+        </section>
+        <div
+          className={"nearby-wrap" + (allHigh ? " open" : "")}
+          inert={!allHigh}
+          aria-hidden={!allHigh}
+        >
+          <div className="nearby-clip">
+            <Nearby />
+          </div>
+        </div>
         <section className="places">
           <div className="places-heading">
             <div className="section-title">
@@ -469,7 +646,7 @@ function App() {
                 day={day}
                 minute={minute}
                 show={show}
-                live={!!api}
+                live={!demoMode || !ready}
                 key={p.id}
               />
             ))}
@@ -513,4 +690,9 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+installLogging();
+createRoot(document.getElementById("root")).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+);
