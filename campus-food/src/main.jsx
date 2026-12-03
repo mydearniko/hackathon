@@ -1,18 +1,24 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowUpRight,
   Utensils,
   UtensilsCrossed,
-  Coffee,
-  Sandwich,
-  MapPin,
+  Croissant,
   Info,
+  MousePointer2,
+  SlidersHorizontal,
   CalendarDays,
+  Clock3,
   ChevronDown,
   Play,
   Pause,
+  Repeat2,
+  History,
+  Map as MapIcon,
+  MapPin,
+  LogOut,
   X,
-  University,
 } from "lucide-react";
 import {
   STATUS,
@@ -22,87 +28,220 @@ import {
   clock,
   evaluate,
   fetchHistory,
+  fetchMenus,
   firstPeak,
 } from "./load.js";
-import { useLive } from "./useLive.js";
-import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
+import { log, installLogging } from "./logger.js";
+import { CampusMap } from "./map.jsx";
+import { VenueStatus } from "./venue-status.jsx";
+import EntryScreen from "./entry.jsx";
+const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
-const icons = { canteen: UtensilsCrossed, entrance: Sandwich, coffee: Coffee };
-const api = import.meta.env.VITE_LIVE_API_URL?.trim();
+const icons = {
+  canteen: UtensilsCrossed,
+  entrance: Croissant,
+  coffee: UtensilsCrossed,
+  buffet2: Croissant,
+  buffet3: Croissant,
+};
+const INITIAL_MINUTE = 725;
+const DEMO_STEP_MS = 650;
+const DEMO_PEAK_STEP_MS = 1700;
+const timelineOffset = (minute) => `${((minute - START) / (END - START)) * 100}%`;
 const minutes = Array.from(
   { length: (END - START) / STEP + 1 },
   (_, i) => START + i * STEP,
 );
 const dateLabel = (day) =>
-  new Date(day + "T12:00:00+04:00")
-    .toLocaleDateString("ru-RU", {
-      timeZone: "Europe/Saratov",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-    .replace(/\s*г\.$/, "");
-function Badge({ status }) {
+  new Date(day + "T12:00:00+04:00").toLocaleDateString("ru-RU", {
+    timeZone: "Europe/Saratov",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+const rubles = new Intl.NumberFormat("ru-RU", {
+  style: "currency",
+  currency: "RUB",
+  minimumFractionDigits: 0,
+});
+
+function VenueMenu({ selection, mode, onClose }) {
+  const [menus, setMenus] = useState(null);
+  const [error, setError] = useState(false);
+  const panelRef = useRef(null);
+  const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
+  useLayoutEffect(() => {
+    if (mode === "keyboard") panelRef.current?.focus({ preventScroll: true });
+  }, [mode, selection?.id]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchMenus(controller.signal)
+      .then(setMenus)
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const place = selection?.place;
+  const dishes = selection && !place ? menus?.[selection.id] : null;
+  const Icon = (selection && icons[selection.id]) || Utensils;
   return (
-    <span className={"badge " + status}>
-      <i />
-      {STATUS[status]}
-    </span>
+    <aside
+      id="venue-menu"
+      className={
+        "venue-menu" +
+        (selection ? " is-open" : "") +
+        (pinned ? " is-pinned" : "")
+      }
+      ref={panelRef}
+      tabIndex={pinned ? -1 : undefined}
+      aria-labelledby="venue-menu-title"
+    >
+      <header className="venue-menu-header">
+        <span className="venue-menu-icon">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <p className="venue-eyebrow">
+            {place
+              ? "Альтернатива"
+              : selection
+                ? `СГТУ · ${selection.type}`
+                : "Кампус СГТУ"}
+          </p>
+          <h3 id="venue-menu-title">{selection?.name ?? "Карточка точки"}</h3>
+        </div>
+        {pinned && (
+          <button
+            type="button"
+            className="venue-menu-close"
+            aria-label="Закрыть сведения о точке"
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+      {!selection ? (
+        <div className="venue-menu-empty">
+          <MousePointer2 size={19} aria-hidden="true" />
+          <p>
+            Наведите на метку для краткой информации. Нажмите на метку, чтобы
+            открыть карточку с меню и подробностями.
+          </p>
+        </div>
+      ) : place ? (
+        <section className="venue-menu-card" aria-label="Сведения о заведении">
+          {pinned && (
+            <p>≈ {Math.round(place.distance / 10) * 10} м от кампуса по прямой</p>
+          )}
+          <p>Для этой точки нет данных о загрузке и меню.</p>
+          {pinned && (
+            <a
+              className="venue-map-link"
+              href={place.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Открыть на карте <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
+        </section>
+      ) : (
+        <>
+          {pinned && <VenueStatus point={selection} demo />}
+          <dl className="venue-facts">
+            {[
+              [Clock3, "Часы работы", selection.hours],
+              [MapPin, "Адрес", selection.address],
+              [Utensils, "Особенности", selection.features],
+            ].map(
+              ([FactIcon, title, value]) =>
+                value && (
+                  <div key={title}>
+                    <dt>
+                      <FactIcon size={15} aria-hidden="true" />
+                      {title}
+                    </dt>
+                    <dd>{value}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <section className="venue-menu-card" aria-labelledby="venue-dishes-title">
+            <div className="venue-menu-subhead">
+              <h4 id="venue-dishes-title">Меню</h4>
+              <span>Из архива</span>
+            </div>
+            {dishes?.length ? (
+              <ul className="venue-dishes">
+                {dishes.map(({ name, price }) => (
+                  <li key={name}>
+                    <span>{name}</span>
+                    <strong>{rubles.format(price)}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                {error
+                  ? "Не удалось загрузить меню."
+                  : menus
+                    ? "Для этой точки нет меню."
+                    : "Загружаем меню…"}
+              </p>
+            )}
+          </section>
+        </>
+      )}
+    </aside>
   );
 }
-
-function Timeline({ history, day, minute, change }) {
+function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
-      minutes.map((t) => {
-        const observed = evaluate(history, day, t).filter((p) => p.count != null);
-        return {
-          count: observed.reduce((sum, p) => sum + p.count, 0),
-          coverage: observed.length,
-        };
-      }),
+      minutes.map((t) =>
+        evaluate(history, day, t, true).reduce(
+          (sum, p) => sum + (p.count ?? 0),
+          0,
+        ),
+      ),
     [history, day],
   );
-  const max = Math.max(1, ...values.map((v) => v.count));
-  const selected = values[minutes.indexOf(minute)];
-  const coverageLabel =
-    selected.coverage === 3 ? "По всему кампусу" :
-      selected.coverage ? `Данные по точкам: ${selected.coverage} из 3` : "Нет данных";
+  const max = Math.max(1, ...values);
   return (
     <div className="timeline">
-      <div className="reading">
-        <div>
-          <strong>Чеки за 15 минут</strong>
-          <small>{coverageLabel}</small>
-        </div>
-        <span className="reading-count">{selected.coverage ? selected.count : "—"}</span>
+      <div className="bars" aria-hidden="true">
+        {values.map((n, i) => (
+          <i
+            key={i}
+            style={{ height: 6 + (n / max) * 86 + "%" }}
+            className={minutes[i] <= minute ? "past" : ""}
+          />
+        ))}
       </div>
-      <div className="plot">
-        <div className="bars" aria-hidden="true">
-          {values.map(({ count, coverage }, i) => (
-            <i
-              key={minutes[i]}
-              style={{ height: coverage ? 4 + (count / max) * 96 + "%" : 0 }}
-              className={minutes[i] === minute ? "selected" : ""}
-            />
-          ))}
-        </div>
-        <input
-          type="range"
-          min={START}
-          max={END}
-          step={STEP}
-          value={minute}
-          aria-label="Время на шкале загрузки"
-          aria-valuetext={clock(minute)}
-          onChange={(e) => change(Number(e.target.value))}
+      <div className="playhead-track" aria-hidden="true">
+        <span
+          className="playhead"
+          ref={playhead}
+          style={{ left: timelineOffset(minute) }}
         />
       </div>
+      <input
+        type="range"
+        min={START}
+        max={END}
+        step={STEP}
+        value={minute}
+        aria-label="Время на шкале загрузки"
+        aria-valuetext={clock(minute)}
+        onChange={(e) => change(Number(e.target.value))}
+      />
       <div className="ticks">
         <span>{clock(START)}</span>
-        <span>Выбрано {clock(minute)}</span>
         <span>{clock(END)}</span>
       </div>
     </div>
@@ -114,379 +253,426 @@ function DemoPanel({
   minute,
   setDay,
   setMinute,
+  speed,
+  setSpeed,
   onPlay,
   playing,
   paused,
+  playhead,
   error,
+  panelRef,
+  headingRef,
 }) {
   const dates = Object.keys(history?.days ?? {}).sort();
+  const ready = Boolean(history && day);
   return (
-    <aside className="panel demo-panel" id="demo-panel" aria-labelledby="archive-title">
-      <div className="archive-heading">
-        <h2 id="archive-title">Архив загрузки</h2>
-        <p>Демо по историческим данным</p>
-      </div>
-      <div className="inputs">
-        <label>
-          Дата
-          <div className="select-box">
-            <select
-              aria-label="Дата"
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-            >
-              {dates.map((v) => (
-                <option key={v} value={v}>
-                  {dateLabel(v)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" />
-          </div>
-        </label>
-        <label>
-          Время
-          <div className="select-box">
-            <select
-              aria-label="Время"
-              value={minute}
-              onChange={(e) => setMinute(+e.target.value)}
-            >
-              {minutes.map((v) => (
-                <option key={v} value={v}>
-                  {clock(v)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" />
-          </div>
-        </label>
-      </div>
-      <Timeline
-        history={history}
-        day={day}
-        minute={minute}
-        change={setMinute}
-      />
-      <button className="play" disabled={!history} onClick={onPlay}>
-        {playing ? (
-          <Pause size={16} aria-hidden="true" />
-        ) : (
-          <Play size={16} aria-hidden="true" />
-        )}
-        {playing
-          ? "Пауза"
-          : paused
-            ? "Продолжить воспроизведение"
-            : "Воспроизвести обеденный пик"}
-      </button>
-      <p className="step">
-        {error
-          ? "Не удалось загрузить архив"
-          : !history
-            ? "Загружаем чеки…"
-            : "Шаг воспроизведения — 5 минут"}
-      </p>
-    </aside>
-  );
-}
-function Card({ point, history, day, minute, show, live, selected }) {
-  const Icon = icons[point.id];
-  const series = live
-    ? []
-    : Array.from(
-        { length: 12 },
-        (_, i) =>
-          evaluate(history, day, minute - (11 - i) * 5).find(
-            (p) => p.id === point.id,
-          )?.count,
-      );
-  const max = Math.max(1, ...series.map((v) => v ?? 0));
-  return (
-    <button
-      className="place panel"
-      onClick={() => show(point.id)}
-      aria-pressed={selected}
-      aria-label={
-        `${point.name}. ${STATUS[point.status]}. Чеки за 15 минут: ${point.count ?? "нет данных"}. Показать на карте`
-      }
+    <section
+      className="panel demo-panel"
+      id="demo-panel"
+      ref={panelRef}
+      aria-labelledby="demo-title"
     >
-      <div className="place-top">
-        <span className="food-icon">
-          <Icon size={18} aria-hidden="true" />
+      <div className="demo-heading">
+        <span className="square">
+          <SlidersHorizontal size={20} aria-hidden="true" />
         </span>
-        <div>
-          <h3>{point.name}</h3>
-          <span className="place-type">{point.type}</span>
-        </div>
-        <MapPin className="card-pin" size={16} aria-hidden="true" />
+        <h2 id="demo-title" ref={headingRef} tabIndex={-1}>
+          Демо
+        </h2>
+        <span className="demo-label">
+          <History size={15} aria-hidden="true" />
+          Архив
+        </span>
       </div>
-      <Badge status={point.status} />
-      <div className="card-foot">
-        <span>Чеки за 15 минут <strong>{point.count ?? "—"}</strong></span>
-        {!live && (
-          <div
-            className="mini-bars"
-            title="Динамика чеков за последний час"
-            aria-hidden="true"
-          >
-            {series.map((n, i) => (
-              <i
-                key={i}
-                style={{
-                  height: n == null ? "1px" : 3 + (n / max) * 16 + "px",
-                  opacity: n == null ? 0.18 : 1,
-                }}
-              />
-            ))}
+      {ready ? (
+        <>
+          <div className="inputs">
+            <label>
+              Дата
+              <div className="select-box">
+                <CalendarDays aria-hidden="true" />
+                <select
+                  aria-label="Дата"
+                  value={day}
+                  onChange={(e) => setDay(e.target.value)}
+                >
+                  {dates.map((v) => (
+                    <option key={v} value={v}>
+                      {dateLabel(v)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
+            <label>
+              Время
+              <div className="select-box">
+                <Clock3 aria-hidden="true" />
+                <select
+                  aria-label="Время"
+                  value={minute}
+                  onChange={(e) => setMinute(+e.target.value)}
+                >
+                  {minutes.map((v) => (
+                    <option key={v} value={v}>
+                      {clock(v)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
           </div>
-        )}
-      </div>
-    </button>
-  );
-}
-function Nearby() {
-  const places = nearbyPlaces();
-  return (
-    <section className="nearby panel" aria-label="Где поесть рядом">
-      <div className="near-title">
-        <h2>Где поесть рядом</h2>
-        <p>В выбранное время высокая загрузка во всех трёх точках.</p>
-      </div>
-      <div className="near-list">
-        {places.map((p) => (
-          <div key={p.name}>
-            <strong>{p.name}</strong>
-            <span>
-              ≈ {Math.round(p.distance / 10) * 10} м от кампуса по прямой
-            </span>
-            <a href={p.url} target="_blank" rel="noreferrer">
-              Открыть на карте
-            </a>
+          <div className="demo-chart">
+            <div className="chart-label">
+              <span>Поток чеков</span>
+              <span>За день</span>
+            </div>
+            <Timeline
+              history={history}
+              day={day}
+              minute={minute}
+              playhead={playhead}
+              change={setMinute}
+            />
           </div>
-        ))}
-      </div>
-      {!places.length && (
-        <a href={geo.searchUrl} target="_blank" rel="noreferrer">
-          Найти еду рядом с кампусом
-        </a>
+          <div className="demo-playback">
+            <label className="demo-speed">
+              <span>Скорость</span>
+              <div className="select-box">
+                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                  <option value="0.5">0,5×</option>
+                  <option value="1">1×</option>
+                  <option value="1.5">1,5×</option>
+                  <option value="2">2×</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
+            <button type="button" className="play" onClick={onPlay}>
+              <span className="play-icon" aria-hidden="true">
+                <Pause
+                  className={playing ? "is-on" : ""}
+                  size={17}
+                  fill="currentColor"
+                />
+                <Play
+                  className={playing ? "" : "is-on"}
+                  size={16}
+                  fill="currentColor"
+                />
+              </span>
+              {playing
+                ? "Пауза"
+                : paused
+                  ? "Продолжить воспроизведение"
+                  : "Запустить демо"}
+            </button>
+            <p className={playing ? "step loop active" : "step loop"}>
+              <Repeat2 size={15} aria-hidden="true" />
+              {paused ? "На паузе" : "По кругу"}
+              <span aria-hidden="true">·</span>
+              <span>
+                {clock(START)}–{clock(END)}
+              </span>
+            </p>
+          </div>
+        </>
+      ) : (
+        <p className="step" role="status">
+          {error ? (
+            <>
+              <Info size={14} aria-hidden="true" />
+              Не удалось загрузить исторические данные. Обновите страницу.
+            </>
+          ) : (
+            <>
+              <Clock3 size={14} aria-hidden="true" />
+              Загружаем исторические данные…
+            </>
+          )}
+        </p>
       )}
     </section>
   );
 }
-function App() {
-  const [history, setHistory] = useState(null),
-    [error, setError] = useState(false);
-  const [day, setDay] = useState("2026-11-20"),
-    [minute, setMinute] = useState(725);
-  const [playing, setPlaying] = useState(false),
-    [paused, setPaused] = useState(false);
-  const [focus, setFocus] = useState(null);
-  const [selectedPoint, setSelectedPoint] = useState(null);
-  const help = useRef(null),
-    mapSection = useRef(null);
-  const live = useLive(api);
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    log.error("Ошибка интерфейса: " + error.message, {
+      stack: error.stack,
+      componentStack: info.componentStack,
+    });
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="fatal panel" role="alert">
+        <h1>Что-то пошло не так</h1>
+        <p>Ошибка записана в журнал. Обновите страницу, чтобы продолжить.</p>
+        <button onClick={() => window.location.reload()}>Перезагрузить</button>
+      </div>
+    );
+  }
+}
+function App({ onExit }) {
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState(false);
+  const [day, setDay] = useState("2026-11-20");
+  const [minute, setMinute] = useState(INITIAL_MINUTE);
+  const [speed, setSpeed] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const demoPanel = useRef(null);
+  const demoHeading = useRef(null);
+  const demoPosition = useRef(INITIAL_MINUTE);
+  const playhead = useRef(null);
+  const demoMode = true;
+  const ready = Boolean(history && day);
   useEffect(() => {
-    if (api) return;
+    if (history) return;
     const controller = new AbortController();
+    let active = true;
+    setError(false);
     fetchHistory(controller.signal)
       .then((h) => {
-        if (!Object.keys(h.days).length) throw new Error("Пустой архив");
+        if (!active) return;
+        const dates = Object.keys(h.days).sort();
+        if (!dates.length) throw new Error("Пустой архив");
         setHistory(h);
-        setDay((d) => (h.days[d] ? d : Object.keys(h.days).sort()[0]));
+        setDay((d) => (d && h.days[d] ? d : dates[0]));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+        if (active && !controller.signal.aborted) setError(true);
       });
-    return () => controller.abort();
-  }, []);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [history]);
   const peak = useMemo(() => firstPeak(history, day), [history, day]);
-  const peakEnd = Math.min(END, (peak ?? END) + 15);
   useEffect(() => {
-    if (!playing) return;
-    if (minute >= peakEnd) {
-      setPlaying(false);
-      setPaused(false);
-      return;
+    if (!playing || !demoMode || !ready) return;
+    const cursor = playhead.current;
+    if (!cursor) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let previous = performance.now();
+    let frame;
+    let shownMinute = Math.floor(demoPosition.current / STEP) * STEP;
+
+    function advance(now) {
+      if (!cursor.isConnected) return;
+      const current = demoPosition.current;
+      const atPeak = peak != null && current >= peak && current < peak + STEP;
+      const elapsed = Math.min(100, Math.max(0, now - previous));
+      const stepDuration = atPeak ? DEMO_PEAK_STEP_MS : DEMO_STEP_MS;
+      let next = current + (elapsed * STEP * speed) / stepDuration;
+      // Give the last sample the same screen time as any other five-minute slot.
+      if (next >= END + STEP) next = START + next - END - STEP;
+      previous = now;
+      demoPosition.current = next;
+
+      // The playhead moves each frame; receipts and the map use five-minute samples.
+      const sample = Math.floor(next / STEP) * STEP;
+      if (!reducedMotion.matches || sample !== shownMinute) {
+        cursor.style.left = timelineOffset(
+          reducedMotion.matches ? sample : Math.min(next, END),
+        );
+      }
+      if (sample !== shownMinute) {
+        shownMinute = sample;
+        setMinute(sample);
+      }
+      frame = requestAnimationFrame(advance);
     }
-    const timer = setTimeout(
-      () => setMinute((t) => Math.min(peakEnd, t + STEP)),
-      1800,
-    );
-    return () => clearTimeout(timer);
-  }, [playing, minute, peakEnd]);
+
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, demoMode, ready, peak, speed]);
   function play() {
+    if (!ready) return;
     if (playing) {
       setPlaying(false);
       setPaused(true);
+      demoPosition.current = minute;
+      if (playhead.current)
+        playhead.current.style.left = timelineOffset(minute);
       return;
     }
-    if (!paused) setMinute(peak == null ? START : Math.max(START, peak - 10));
+    demoPosition.current = minute;
+    if (playhead.current) playhead.current.style.left = timelineOffset(minute);
     setPlaying(true);
     setPaused(false);
   }
-  function select(setter, value) {
+  function chooseMinute(value) {
     setPlaying(false);
     setPaused(false);
-    setter(value);
+    demoPosition.current = value;
+    if (playhead.current) playhead.current.style.left = timelineOffset(value);
+    setMinute(value);
   }
-  function show(id) {
-    setFocus({ id });
-    mapSection.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-      block: "center",
-    });
+  function chooseDay(value) {
+    chooseMinute(minute);
+    setDay(value);
   }
-  const rows = api ? live.rows : evaluate(history, day, minute);
+  function dismissPreview() {
+    if (preview?.mode === "keyboard")
+      preview.trigger.focus({ preventScroll: true });
+    setPreview(null);
+  }
+  const rows = useMemo(
+    () => evaluate(history, day, minute, true),
+    [history, day, minute],
+  );
+  const detailed =
+    preview && preview.mode !== "hover" && preview.mode !== "focus";
+  const selection = !detailed
+    ? undefined
+    : preview.place
+      ? { id: preview.id, name: preview.place.name, place: preview.place }
+      : rows.find((row) => row.id === preview.id);
   return (
     <>
-      <header className="top">
-        <div className="wrap header-inner">
-          <a className="brand" href="#overview" aria-label="Кампус Еда, обзор">
-            <span className="logo">
-              <Utensils size={18} aria-hidden="true" />
-            </span>
-            Кампус<span className="brand-light">Еда</span>
-          </a>
-          <nav aria-label="Разделы">
-            <a className="active" href="#overview">
-              Обзор кампуса
-            </a>
-            <button onClick={() => help.current?.showModal()}>
-              О сервисе
-            </button>
-          </nav>
-          <span className="city">
-            <MapPin size={16} />
-            Саратов
-          </span>
-        </div>
-      </header>
       <main className="wrap" id="overview">
-        <div className="page-intro">
-          <div>
-            <h1>Где поесть в СГТУ</h1>
-            <p>Сравните загрузку столовой и кафе на карте кампуса</p>
+        <section className="hero">
+          <div className="hero-copy">
+            <h1>Обед Рядом</h1>
+            <p>Загрузка столовых и буфетов кампуса.</p>
+            <button
+              type="button"
+              className="role-exit"
+              onClick={onExit}
+              aria-label="Сменить роль"
+            >
+              <LogOut size={14} aria-hidden="true" />
+              <span>Сменить роль</span>
+            </button>
           </div>
-          {api ? <span className="snapshot">Данные касс</span> : (
-            <a className="snapshot" href="#demo-panel">
-              <CalendarDays size={16} aria-hidden="true" />
-              <span>Архив · {dateLabel(day)} · {clock(minute)}</span>
-            </a>
-          )}
-        </div>
-        <div className="dashboard">
-          <section
-            className="map-panel panel"
-            ref={mapSection}
-            aria-label="Карта кампуса"
-          >
-            <div className="map-heading">
-              <h2>Карта кампуса</h2>
-              <span className="approx">
-                <Info size={16} aria-hidden="true" />
-                Расположение примерное
-              </span>
-            </div>
-            <CampusMap
-              rows={rows}
-              focus={focus}
-              demo={!api}
-              onSelect={setSelectedPoint}
-            />
-            <div className="legend" aria-label="Условные обозначения">
-              {Object.entries(STATUS).map(([key, v]) => (
-                <span className={key} key={key}>
-                  <i />
-                  {v}
-                </span>
-              ))}
-            </div>
-          </section>
-          {api ? (
-            <aside className="panel live-panel">
-              <h2>Живые данные</h2>
-              <p>Обновление каждые 30 секунд</p>
-              <p>
-                {live.failed
-                  ? "Источник временно недоступен."
-                  : "Время наблюдения указано на метках."}
-              </p>
-            </aside>
-          ) : (
+          <div className="hero-demo">
             <DemoPanel
               history={history}
               day={day}
               minute={minute}
-              setDay={(v) => select(setDay, v)}
-              setMinute={(v) => select(setMinute, v)}
+              setDay={chooseDay}
+              setMinute={chooseMinute}
+              speed={speed}
+              setSpeed={setSpeed}
               onPlay={play}
               playing={playing}
               paused={paused}
+              playhead={playhead}
               error={error}
+              panelRef={demoPanel}
+              headingRef={demoHeading}
             />
-          )}
-        </div>
-        {rows.every((p) => p.status === "high") && <Nearby />}
-        <section className="places">
-          <div className="places-heading">
-            <h2>Точки питания</h2>
-            <span className="metric">Оценка загрузки по чекам</span>
           </div>
-          <div className="cards">
-            {rows.map((p) => (
-              <Card
-                point={p}
-                history={history}
-                day={day}
-                minute={minute}
-                show={show}
-                selected={selectedPoint === p.id}
-                live={!!api}
-                key={p.id}
+          <div className="hero-side">
+            <img
+              src={import.meta.env.BASE_URL + "logo_small.svg"}
+              alt="СГТУ имени Гагарина Ю. А."
+              className="hero-art"
+            />
+          </div>
+        </section>
+        <section
+          className="map-panel panel"
+          aria-label="Карта кампуса"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !preview) return;
+            event.preventDefault();
+            dismissPreview();
+          }}
+        >
+          <div className="map-heading">
+            <div className="section-title">
+              <MapIcon size={21} />
+              <h2>Карта кампуса</h2>
+            </div>
+
+          </div>
+          <div className="map-menu-layout">
+            <div className="map-column">
+              <div
+                className="legend"
+                role="group"
+                aria-label="Условные обозначения"
+              >
+                {Object.entries(STATUS).map(([key, v]) => (
+                  <span className={key} key={key}>
+                    <i aria-hidden="true" />
+                    {v}
+                  </span>
+                ))}
+              </div>
+              <CampusMap
+                rows={rows}
+                demo
+                preview={preview}
+                setPreview={setPreview}
               />
-            ))}
+            </div>
+            <VenueMenu
+              selection={selection}
+              mode={preview?.mode}
+              onClose={dismissPreview}
+            />
           </div>
         </section>
       </main>
-      <footer className="wrap">
-        <span>
-          <University size={15} />
-          СГТУ имени Гагарина Ю. А.
-        </span>
-        <span>Время саратовское · UTC+4</span>
-      </footer>
-      <dialog
-        aria-labelledby="about-title"
-        ref={help}
-        onClick={(e) => {
-          if (e.target === help.current) help.current.close();
-        }}
-      >
-        <div className="dialog-head">
-          <h2 id="about-title">О сервисе</h2>
-          <button aria-label="Закрыть" onClick={() => help.current.close()}>
-            <X />
-          </button>
-        </div>
-        <p>
-          Карта помогает сравнить столовую и два кафе Саратовского
-          государственного технического университета имени Гагарина Ю. А.
-        </p>
-        <h3>Оценка загрузки по чекам</h3>
-        <p>
-          В демо каждый чек за последние 15 минут учитывается один раз. Поток
-          сравнивается с обычным для этой точки. Серый цвет означает, что для
-          выбранного времени данных не хватает.
-        </p>
-        <p>
-          Архив содержит учебные чеки за 9–27 ноября 2026 года. Названия кафе
-          учебные, расположение меток примерное.
-        </p>
-      </dialog>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+function routeFromHash() {
+  const route = window.location.hash.replace(/^#\/?/, "");
+  if (route === "student") return { role: "student" };
+  const admin = /^admin\/(canteen|entrance|coffee|buffet2|buffet3)$/.exec(route);
+  if (admin) return { role: "admin", point: admin[1] };
+  return null;
+}
+
+function Root() {
+  const [route, setRoute] = useState(routeFromHash);
+  useEffect(() => {
+    const update = () => setRoute(routeFromHash());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const navigate = (next) => {
+    if (window.location.hash === next) {
+      setRoute(routeFromHash());
+      return;
+    }
+    window.location.hash = next;
+  };
+  if (!route) return <EntryScreen onEnter={navigate} />;
+  if (route.role === "admin") {
+    return (
+      <Suspense
+        fallback={
+          <div style={{ padding: 40, fontSize: 13, color: "#5f6a61" }}>
+            Загрузка кабинета…
+          </div>
+        }
+      >
+        <AdminDashboard
+          pointId={route.point}
+          onPointChange={(point) => navigate("#/admin/" + point)}
+          onExit={() => navigate("#/")}
+        />
+      </Suspense>
+    );
+  }
+  return <App onExit={() => navigate("#/")} />;
+}
+
+installLogging();
+createRoot(document.getElementById("root")).render(
+  <ErrorBoundary>
+    <Root />
+  </ErrorBoundary>,
+);

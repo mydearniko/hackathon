@@ -1,0 +1,403 @@
+/* Shared map chrome: source footer and 3D scene layers. */
+
+.map-3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.map-3d-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+  background: #eef4f7;
+  color: #2c3e49;
+}
+.map-3d-fallback strong {
+  font-size: 13px;
+}
+.map-3d-fallback span {
+  max-width: 260px;
+  color: #5c6f7a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.map-mode-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  padding: 5px 8px;
+  border: 1px solid #d3dde3;
+  border-radius: 7px;
+  background: #fffffff0;
+  box-shadow: 0 2px 7px #20374414;
+  color: #365563;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+.map-3d-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-3d-canvas.is-dragging {
+  cursor: grabbing;
+}
+.map-3d-canvas:focus-visible {
+  outline: 2px solid #3c6b4f;
+  outline-offset: -2px;
+}
+.map-3d-pins {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.map-3d-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+  transform: translate3d(var(--pin-x, -999px), var(--pin-y, -999px), 0)
+    translate(-50%, -100%);
+}
+.map-3d-pin[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-ui, 170ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    visibility 0s linear 0s;
+}
+.map-3d-pin[data-visible="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    visibility 0s linear var(--motion-fast, 120ms);
+}
+.map-3d-pin.is-alt {
+  z-index: 1;
+}
+.map-3d-pin.is-alt .pin-content {
+  scale: var(--alt-scale, 0.65);
+  transform-origin: 50% 100%;
+  transition: scale var(--motion-ui, 130ms)
+    var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1));
+}
+.map-3d-pin:not(.is-alt) {
+  z-index: 2;
+}
+.map-3d-pin:hover,
+.map-3d-pin:focus-visible {
+  z-index: 4;
+}
+.map-3d-pin:focus-visible {
+  outline: none;
+}
+.map-3d-pin:focus-visible .pin-symbol {
+  outline: 2px solid #2f5d43;
+  outline-offset: 2px;
+}
+.map-3d-pin[aria-pressed="true"] .pin-label {
+  border-color: #3c6b4f;
+  color: #224d39;
+}
+.map-3d-pin .pin-content {
+  --pin-color: var(--status);
+}
+.map-3d-pin:hover .pin-content,
+.map-3d-pin:focus-visible .pin-content {
+  --pin-color: color-mix(in srgb, var(--status) 86%, #17352a);
+}
+.map-3d-pin:active .pin-content {
+  --pin-color: color-mix(in srgb, var(--status) 76%, #17352a);
+}
+.map-3d-pin .pin-content::before,
+.map-3d-pin .pin-symbol,
+.map-3d-pin .pin-symbol::before {
+  background-color: var(--pin-color);
+  transition: background-color 420ms cubic-bezier(0.35, 0, 0.2, 1);
+}
+.map-3d-pin:not(.is-alt) .pin-content::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0.58;
+  mask-image: radial-gradient(circle, #000 24%, #0009 55%, transparent 74%);
+  transition: opacity var(--motion-ui, 130ms)
+    var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1));
+}
+.map-3d-pin:not(.is-alt):hover .pin-content::before,
+.map-3d-pin:not(.is-alt):focus-visible .pin-content::before {
+  opacity: 0.76;
+}
+.map-3d-popup {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: 220px;
+  padding: 9px 11px;
+  border: 1px solid #d8ded3;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 6px 18px #24382c2e;
+  pointer-events: none;
+  will-change: transform;
+}
+.map-3d-popup-title {
+  color: #1d3327;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.map-3d-popup small {
+  color: #667367;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.map-3d-popup .venue-status {
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.map-3d-popup .venue-status .badge {
+  font-size: 11px;
+}
+.map-3d-popup .venue-status small {
+  font-size: 10.5px;
+}
+.map-3d-popup-hint {
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid #eef2eb;
+  color: #7a877b;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.map-wrap .map-tools {
+  bottom: 34px;
+}
+
+/* Rotate controls sit side by side to keep the rail short. */
+.map-tools-3d .map-rotate {
+  display: flex;
+}
+.map-tools-3d .map-rotate button + button {
+  border-top: 0;
+  border-left: 1px solid #dce1d8;
+}
+.map-tools.map-tools-3d button {
+  transition:
+    background-color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1));
+}
+.map-tools.map-tools-3d button:hover {
+  color: #1f3529;
+}
+.map-tools.map-tools-3d button:active {
+  background-color: #e4ece1;
+}
+
+.map-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1px 10px;
+  padding: 10px 8px 4px;
+  pointer-events: none;
+  background: linear-gradient(to top, #f7fafbf2, #f7fafb00);
+}
+.map-foot > * {
+  pointer-events: auto;
+}
+.map-sources {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 7px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #5c6f7a;
+}
+.map-sources a,
+.map-sources summary {
+  color: #3f6472;
+  text-decoration: none;
+  border-bottom: 1px solid #b9c9bd;
+  transition:
+    color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    border-color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    background-color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1));
+}
+.map-sources a:hover,
+.map-sources summary:hover {
+  color: #24402f;
+  border-bottom-color: #7e9a86;
+}
+.map-sources a:focus-visible,
+.map-sources summary:focus-visible {
+  outline: 2px solid #3c6b4f;
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.map-credit summary {
+  list-style: none;
+  padding: 2px 2px;
+  margin: -2px -2px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)),
+    color var(--motion-fast, 120ms) var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1));
+}
+.map-credit summary:hover {
+  background-color: #eef2ea;
+}
+.map-credit summary::-webkit-details-marker {
+  display: none;
+}
+.map-credit > div {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  width: min(290px, calc(100vw - 34px));
+  max-height: min(300px, 52vh);
+  overflow: auto;
+  padding: 9px 11px;
+  border: 1px solid #d5dccf;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 22px #223a2c26;
+  color: #3d4b41;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.map-credit[open] > div {
+  animation: map-credit-enter var(--motion-ui, 170ms)
+    var(--motion-ease, cubic-bezier(0.2, 0.7, 0.3, 1)) both;
+}
+@keyframes map-credit-enter {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.map-credit p {
+  margin: 6px 0 0;
+}
+.map-credit p:first-child {
+  margin-top: 0;
+}
+.map-credit a {
+  border-bottom: 1px solid #b9c9bd;
+}
+@media (max-width: 620px) {
+  .map-3d-pin {
+    width: 32px;
+    height: 38px;
+  }
+  .map-3d-pin .pin-content {
+    width: 32px;
+    height: 38px;
+  }
+  .map-3d-pin .pin-symbol {
+    width: 32px;
+    height: 32px;
+  }
+  .map-3d-pin .pin-symbol svg {
+    width: 19px;
+    height: 19px;
+  }
+  .map-3d-pin .pin-label {
+    top: 39px;
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  .map-3d-popup {
+    max-width: 190px;
+    padding: 9px 10px;
+  }
+  .map-foot {
+    padding: 9px 7px 3px;
+    gap: 1px 8px;
+  }
+  .map-sources {
+    font-size: 9.5px;
+  }
+}
+@media (max-width: 380px) {
+  .map-wrap .map-tools {
+    bottom: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-3d-pin,
+  .map-3d-pin[data-visible="true"],
+  .map-3d-pin[data-visible="false"],
+  .map-3d-pin .pin-content::before,
+  .map-3d-pin .pin-symbol,
+  .map-3d-pin .pin-symbol::before,
+  .map-tools.map-tools-3d button,
+  .map-sources a,
+  .map-sources summary,
+  .map-credit summary {
+    transition: none;
+  }
+  .map-credit[open] > div {
+    animation: none;
+  }
+}

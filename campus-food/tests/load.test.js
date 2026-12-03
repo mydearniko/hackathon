@@ -8,6 +8,12 @@ import {
   liveRows,
   MAX_AGE,
 } from "../src/load.js";
+import {
+  dashboardFromCsv,
+  dayStats,
+  dishDemand,
+  mergeDashboards,
+} from "../src/admin-data.js";
 const source = (name) =>
   readFileSync(
     new URL("../public/data/" + name + ".csv", import.meta.url),
@@ -16,14 +22,33 @@ const source = (name) =>
 const archive = historyFromCsv(
   source("cafeteria_transactions"),
   source("adjacent_cafes_transactions"),
+  source("buffet_building_2_transactions"),
+  source("buffet_building_3_transactions"),
 );
 
 test("три состояния в архиве и пик для воспроизведения", () => {
-  const states = (t) => evaluate(archive, "2026-11-20", t).map((p) => p.status);
+  const states = (t) =>
+    evaluate(archive, "2026-11-20", t)
+      .map((p) => p.status)
+      .slice(0, 3);
   assert.deepEqual(states(725), ["free", "moderate", "high"]);
   assert.deepEqual(states(780), ["high", "high", "high"]);
   assert.deepEqual(states(655), ["unknown", "free", "moderate"]);
   assert.equal(firstPeak(archive, "2026-11-20"), 780);
+});
+test("буфеты 2 и 3 корпусов читаются из своих CSV", () => {
+  const buffetArchive = historyFromCsv(
+    source("cafeteria_transactions"),
+    source("adjacent_cafes_transactions"),
+    source("buffet_building_2_transactions"),
+    source("buffet_building_3_transactions"),
+  );
+  const rows = evaluate(buffetArchive, "2026-11-09", 765);
+  const buffet2 = rows.find((p) => p.id === "buffet2");
+  const buffet3 = rows.find((p) => p.id === "buffet3");
+  assert.equal(buffet2.status, "high");
+  assert.equal(buffet3.status, "high");
+  assert.ok(buffet2.count > 0 && buffet3.count > 0);
 });
 test("каждый чек один раз, окно открыто слева, одинаковые ID в разных кафе независимы", () => {
   const header = "receipt_id,datetime,dish\n";
@@ -46,7 +71,9 @@ test("каждый чек один раз, окно открыто слева, �
     "12:15:00,Кофейня в корпусе Б";
   const history = historyFromCsv(cafeteria, cafes);
   assert.deepEqual(
-    evaluate(history, "2026-11-20", 735).map((p) => p.count),
+    evaluate(history, "2026-11-20", 735)
+      .map((p) => p.count)
+      .slice(0, 3),
     [2, 1, 1],
   );
   assert.ok(
@@ -71,13 +98,142 @@ test("API проверяет свежесть отдельно, игнориру
     ],
   };
   assert.deepEqual(
-    liveRows(payload, now).map((p) => p.status),
+    liveRows(payload, now)
+      .map((p) => p.status)
+      .slice(0, 3),
     ["high", "unknown", "unknown"],
   );
   assert.ok(
-    liveRows({ points: [rec("canteen", 0), rec("canteen", 0)] }, now).every(
-      (p) => p.status === "unknown",
-    ),
+    liveRows({ points: [rec("canteen", 0), rec("canteen", 0)] }, now)
+      .slice(0, 3)
+      .every((p) => p.status === "unknown"),
   );
   assert.ok(liveRows(null, now).every((p) => p.status === "unknown"));
+});
+
+test("сводка спроса показывает лидеров и наименьшие продажи по всем блюдам дня", () => {
+  const data = dashboardFromCsv(
+    "date,dish,written_off_portions\n" +
+      "2026-11-09,Борщ,0\n" +
+      "2026-11-09,Паста,3\n" +
+      "2026-11-09,Котлета,3",
+    "datetime,dish,quantity,unit_price_rub\n" +
+      "2026-11-09 12:05:00,Борщ,5,120\n" +
+      "2026-11-09 12:10:00,Паста,5,150",
+  );
+  const stats = dayStats(data, "2026-11-09", "Борщ");
+  assert.deepEqual(dishDemand(stats.soldByDish, stats.discardedByDish), {
+    totalSold: 10,
+    leaders: [
+      { name: "Борщ", sold: 5, discarded: 0 },
+      { name: "Паста", sold: 5, discarded: 3 },
+    ],
+    lowest: [{ name: "Котлета", sold: 0, discarded: 3 }],
+  });
+  assert.equal(dishDemand(null, [["Паста", 3]]), null);
+});
+
+test("дата и блюдо одновременно меняют выручку, порции и себестоимость списаний", () => {
+  const data = dashboardFromCsv(source("cafeteria_production"), source("cafeteria_transactions"));
+  const all = dayStats(data, "2026-11-09");
+  assert.deepEqual(
+    [all.revenue, all.sold, all.discarded, all.wasteCost],
+    [12531, 81, 30, 2398],
+  );
+  const dish = dayStats(data, "2026-11-20", "Котлета с пюре");
+  assert.deepEqual(
+    [dish.revenue, dish.sold, dish.discarded, dish.wasteCost],
+    [3401, 19, 19, 1767],
+  );
+  const salad = dayStats(data, "2026-11-09", "Овощной салат");
+  assert.equal(salad.wasteCost, 0);
+  assert.deepEqual(Object.fromEntries(salad.soldByDish), {
+    "Овощной салат": 18, "Паста с курицей": 21, "Котлета с пюре": 26, Борщ: 16,
+  });
+  assert.deepEqual(Object.fromEntries(salad.discardedByDish), {
+    "Котлета с пюре": 10, Борщ: 12, "Паста с курицей": 8, "Овощной салат": 0,
+  });
+  assert.equal(dayStats(data, "2026-12-01").wasteCost, null);
+});
+
+test("выручка группируется по 30 минутам, а списания суммируются за день", () => {
+  const data = dashboardFromCsv(
+    "date,dish,writeoff_time,written_off_portions,unit_cost_rub\n" +
+      "2026-11-09,Борщ,12:30,2,50\n" +
+      "2026-11-09,Борщ,15:00,1,60",
+    "datetime,dish,quantity,unit_price_rub\n" +
+      "2026-11-09 12:29:59,Борщ,5,120\n" +
+      "2026-11-09 12:30:00,Борщ,1,120\n" +
+      "2026-11-09 13:30,Паста,2,150",
+  );
+  const stats = dayStats(data, "2026-11-09", "Борщ");
+  assert.equal(stats.revenue, 720);
+  assert.equal(stats.wasteCost, 160);
+  assert.deepEqual(stats.halfHourly, [
+    { halfHour: 24, revenue: 600 },
+    { halfHour: 25, revenue: 120 },
+  ]);
+  assert.deepEqual(dayStats(data, "2026-11-09").halfHourly, [
+    { halfHour: 24, revenue: 600 },
+    { halfHour: 25, revenue: 120 },
+    { halfHour: 26, revenue: 0 },
+    { halfHour: 27, revenue: 300 },
+  ]);
+  assert.deepEqual(dayStats(data, "2026-11-09", "Салат").halfHourly, []);
+});
+
+test("кабинет собирает все пять точек и разделяет кафе по location", () => {
+  const canteen = dashboardFromCsv(
+    source("cafeteria_production"),
+    source("cafeteria_transactions"),
+    "canteen",
+    { mapping: source("menu_mapping") },
+  );
+  const entrance = dashboardFromCsv(
+    null,
+    source("adjacent_cafes_transactions"),
+    "entrance",
+    { filterLocation: true },
+  );
+  const coffee = dashboardFromCsv(
+    null,
+    source("adjacent_cafes_transactions"),
+    "coffee",
+    { filterLocation: true },
+  );
+  const buffet2 = dashboardFromCsv(
+    source("buffet_building_2_production"),
+    source("buffet_building_2_transactions"),
+    "buffet2",
+    { mapping: source("buffet_building_2_menu_mapping") },
+  );
+  const buffet3 = dashboardFromCsv(
+    source("buffet_building_3_production"),
+    source("buffet_building_3_transactions"),
+    "buffet3",
+    { mapping: source("buffet_building_3_menu_mapping") },
+  );
+  const data = mergeDashboards([canteen, entrance, coffee, buffet2, buffet3]);
+
+  assert.deepEqual(Object.keys(data.points), [
+    "canteen",
+    "entrance",
+    "coffee",
+    "buffet2",
+    "buffet3",
+  ]);
+  assert.equal(data.menuMapping.length, 4);
+  assert.equal(data.points.entrance.menuMapping, null);
+  assert.equal(data.points.buffet2.menuMapping.length, 3);
+
+  const entranceStats = dayStats(data, "2026-11-09", "", "entrance");
+  const coffeeStats = dayStats(data, "2026-11-09", "", "coffee");
+  const buffet2Stats = dayStats(data, "2026-11-09", "", "buffet2");
+  assert.ok(entranceStats.revenue > 0);
+  assert.ok(entranceStats.receipts > 0);
+  assert.ok(coffeeStats.revenue > 0);
+  assert.notEqual(entranceStats.revenue, coffeeStats.revenue);
+  assert.ok(buffet2Stats.revenue > 0);
+  assert.ok(buffet2Stats.prepared > 0);
+  assert.ok(buffet2Stats.wasteCost > 0);
 });

@@ -2,9 +2,11 @@
   "center": [51.529753, 45.97786],
   "mapBounds": [[51.5245, 45.9705], [51.5345, 45.985]],
   "points": {
-    "canteen": [51.52951, 45.98208],
-    "entrance": [51.52838, 45.97819],
-    "coffee": [51.53012, 45.9777]
+    "canteen": [51.5297912, 45.9778748],
+    "entrance": [51.5295659, 45.9801107],
+    "coffee": [51.530767, 45.97769],
+    "buffet2": [51.5283081, 45.978208],
+    "buffet3": [51.5267103, 45.9782706]
   },
   "nearby": [
     {
@@ -25,8 +27,7 @@
     {
       "name": "Rostic’s",
       "coordinates": [51.531608, 45.980357],
-      "url": "https://yandex.ru/maps/org/63139227968/",
-      "coordinateSource": "https://www.openstreetmap.org/way/524658521"
+      "url": "https://www.openstreetmap.org/way/524658521"
     },
     {
       "name": "Катрин",
@@ -37,7 +38,6 @@
   "searchUrl": "https://www.google.com/maps/search/кафе/@51.529753,45.977860,16z",
   "sources": [
     "https://www.sstu.ru/universitet/kontakty/",
-    "https://www.openstreetmap.org/relation/4250467",
-    "https://yandex.com/maps/194/saratov/house/YEwYfwBnQUMHQFtrfXlzeHtmZg%3D%3D/"
+    "https://www.openstreetmap.org/relation/4250467"
   ]
 }
