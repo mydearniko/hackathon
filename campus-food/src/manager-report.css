@@ -1,0 +1,23 @@
+.report-nav { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:22px; }
+.report-nav button,.report-filter select { border:1px solid var(--line); background:white; border-radius:8px; padding:9px 13px; font:inherit; font-size:14px; }
+.report-nav button[aria-pressed=true] { color:white; background:var(--forest); border-color:var(--forest); }
+.manager-report { display:grid; gap:16px; }
+.manager-report h1 { margin:0; font-size:clamp(26px,4vw,40px); letter-spacing:-.04em; }
+.manager-report p { margin:0; color:var(--muted); line-height:1.55; font-size:14px; }
+.report-filter { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-weight:600; }
+.heat-pair { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.report-card { display:grid; align-content:start; gap:12px; background:white; border:1px solid var(--line); border-radius:14px; padding:clamp(12px,2vw,20px); min-width:0; }
+.manager-report,.heat-pair,.report-scroll { min-width:0; }
+.report-scroll { overflow-x:auto; }
+.report-card table { border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums; }
+.report-card td,.report-card th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+.report-card caption { text-align:left; color:var(--muted); margin:0 0 8px; }
+.heat-grid td,.heat-grid th { text-align:center; border:2px solid white; }
+.report-card summary { color:var(--forest); cursor:pointer; padding:6px 0; }
+.dish-lift { display:grid; grid-template-columns:1fr 1fr auto; align-items:center; gap:10px; border-top:1px solid var(--line); padding-top:10px; font-size:14px; }
+.dish-lift small { display:block; margin-top:3px; color:var(--muted); }
+.lift-track { position:relative; height:12px; background:#f4f7f5; }
+.lift-track::after { content:""; position:absolute; left:50%; top:-2px; bottom:-2px; border-left:1px solid var(--muted); }
+.lift-track i { position:absolute; height:100%; }
+@media(max-width:840px) { .heat-pair {grid-template-columns: minmax(0,1fr);} }
+@media(max-width:560px) { .manager-report {grid-template-columns:minmax(0,1fr);} .dish-lift {grid-template-columns:minmax(0,1fr) 22% auto;} }

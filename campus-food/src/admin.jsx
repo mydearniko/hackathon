@@ -3,6 +3,7 @@ import { ChevronDown, Database, RefreshCw } from "lucide-react";
 import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
 import { POINTS } from "./load.js";
 import { BrandName, RoleButton } from "./brand.jsx";
+import { ManagerReport } from "./manager-report.jsx";
 import "./admin.css";
 
 const calendar = new Intl.DateTimeFormat("ru-RU", {
@@ -292,6 +293,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
+  const [section, setSection] = useState("Заведение");
   const [dish, setDish] = useState("");
   const [date, setDate] = useState("");
 
@@ -343,6 +345,14 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
       </header>
 
       <div className="admin-shell">
+        <nav className="report-nav" aria-label="Разделы кабинета">
+          {["Заведение", "Сравнение спроса", "Рекомендации для управляющего"].map((item) => (
+            <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)}>
+              {item}
+            </button>
+          ))}
+        </nav>
+        {section === "Заведение" ? <>
         <div className="admin-title-row">
           <div>
             <h1>{point.name}</h1>
@@ -422,6 +432,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
             </div>
           </>
         )}
+        </> : <ManagerReport recommendations={section === "Рекомендации для управляющего"} />}
       </div>
     </main>
   );
