@@ -508,9 +508,12 @@ function App({ onExit }) {
         <section className="hero">
           <div>
             <h1>
-              Где поесть в СГТУ<span className="title-dot">.</span>
+              Обед Рядом
             </h1>
-            <p>Выберите, где пообедать, по загрузке точек на карте.</p>
+            <p>
+              Смотрите загрузку столовых и буфетов кампуса и выбирайте, где
+              пообедать.
+            </p>
           </div>
           <div className="hero-side">
             <button
