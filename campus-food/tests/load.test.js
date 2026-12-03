@@ -8,7 +8,7 @@ import {
   liveRows,
   MAX_AGE,
 } from "../src/load.js";
-import { adminDataFromCsv, adminStats } from "../src/admin-data.js";
+import { dashboardFromCsv, dayStats, dishDemand } from "../src/admin-data.js";
 const source = (name) =>
   readFileSync(
     new URL("../public/data/" + name + ".csv", import.meta.url),
@@ -83,37 +83,73 @@ test("API проверяет свежесть отдельно, игнориру
   assert.ok(liveRows(null, now).every((p) => p.status === "unknown"));
 });
 
-
-test("кабинет заведения считает чеки, выручку, производство и соответствия меню", () => {
-  const admin = adminDataFromCsv(
-    "receipt_id,datetime,dish,quantity,unit_price_rub,service_minutes\n" +
-      "ST1,2026-11-09 10:51:00,Борщ,2,100,3\n" +
-      "ST1,2026-11-09 10:51:00,Паста,1,200,3\n" +
-      "ST2,2026-11-09 12:00:00,Борщ,1,100,4",
-    "receipt_id,datetime,location,dish,quantity,unit_price_rub\n" +
-      "CF1,2026-11-09 11:00:00,Кафе у входа,Сэндвич,1,150\n" +
-      "CF2,2026-11-09 11:05:00,Кофейня в корпусе Б,Суп дня,1,165",
-    "date,writeoff_time,dish,prepared_portions,written_off_portions,unit_cost_rub\n" +
-      "2026-11-09,15:00,Борщ,10,2,57\n" +
-      "2026-11-09,15:00,Паста,5,1,98",
-    "cafeteria_dish,cafe_dish\nБорщ,Суп дня",
+test("сводка спроса показывает лидеров и наименьшие продажи по всем блюдам дня", () => {
+  const data = dashboardFromCsv(
+    "date,dish,written_off_portions\n" +
+      "2026-11-09,Борщ,0\n" +
+      "2026-11-09,Паста,3\n" +
+      "2026-11-09,Котлета,3",
+    "datetime,dish,quantity,unit_price_rub\n" +
+      "2026-11-09 12:05:00,Борщ,5,120\n" +
+      "2026-11-09 12:10:00,Паста,5,150",
   );
-  const stats = adminStats(admin, "canteen", "2026-11-09");
-  assert.equal(stats.receipts, 2);
-  assert.equal(stats.revenue, 500);
-  assert.equal(stats.items, 4);
-  assert.equal(stats.averageCheck, 250);
-  assert.equal(stats.prepared, 15);
-  assert.equal(stats.writtenOff, 3);
-  assert.equal(stats.wasteCost, 212);
-  assert.equal(stats.writeoffRate, 0.2);
-  assert.deepEqual(stats.dishes.map((dish) => [dish.name, dish.quantity]), [
-    ["Борщ", 3],
-    ["Паста", 1],
+  const stats = dayStats(data, "2026-11-09", "Борщ");
+  assert.deepEqual(dishDemand(stats.soldByDish, stats.discardedByDish), {
+    totalSold: 10,
+    leaders: [
+      { name: "Борщ", sold: 5, discarded: 0 },
+      { name: "Паста", sold: 5, discarded: 3 },
+    ],
+    lowest: [{ name: "Котлета", sold: 0, discarded: 3 }],
+  });
+  assert.equal(dishDemand(null, [["Паста", 3]]), null);
+});
+
+test("дата и блюдо одновременно меняют выручку, порции и себестоимость списаний", () => {
+  const data = dashboardFromCsv(source("cafeteria_production"), source("cafeteria_transactions"));
+  const all = dayStats(data, "2026-11-09");
+  assert.deepEqual(
+    [all.revenue, all.sold, all.discarded, all.wasteCost],
+    [12531, 81, 30, 2398],
+  );
+  const dish = dayStats(data, "2026-11-20", "Котлета с пюре");
+  assert.deepEqual(
+    [dish.revenue, dish.sold, dish.discarded, dish.wasteCost],
+    [3401, 19, 19, 1767],
+  );
+  const salad = dayStats(data, "2026-11-09", "Овощной салат");
+  assert.equal(salad.wasteCost, 0);
+  assert.deepEqual(Object.fromEntries(salad.soldByDish), {
+    "Овощной салат": 18, "Паста с курицей": 21, "Котлета с пюре": 26, Борщ: 16,
+  });
+  assert.deepEqual(Object.fromEntries(salad.discardedByDish), {
+    "Котлета с пюре": 10, Борщ: 12, "Паста с курицей": 8, "Овощной салат": 0,
+  });
+  assert.equal(dayStats(data, "2026-12-01").wasteCost, null);
+});
+
+test("выручка группируется по 30 минутам, а списания суммируются за день", () => {
+  const data = dashboardFromCsv(
+    "date,dish,writeoff_time,written_off_portions,unit_cost_rub\n" +
+      "2026-11-09,Борщ,12:30,2,50\n" +
+      "2026-11-09,Борщ,15:00,1,60",
+    "datetime,dish,quantity,unit_price_rub\n" +
+      "2026-11-09 12:29:59,Борщ,5,120\n" +
+      "2026-11-09 12:30:00,Борщ,1,120\n" +
+      "2026-11-09 13:30,Паста,2,150",
+  );
+  const stats = dayStats(data, "2026-11-09", "Борщ");
+  assert.equal(stats.revenue, 720);
+  assert.equal(stats.wasteCost, 160);
+  assert.deepEqual(stats.halfHourly, [
+    { halfHour: 24, revenue: 600 },
+    { halfHour: 25, revenue: 120 },
   ]);
-  assert.equal(stats.menuMapping[0].cafeDish, "Суп дня");
-  const cafe = adminStats(admin, "entrance", "2026-11-09");
-  assert.equal(cafe.receipts, 1);
-  assert.equal(cafe.revenue, 150);
-  assert.deepEqual(admin.dates, ["2026-11-09"]);
+  assert.deepEqual(dayStats(data, "2026-11-09").halfHourly, [
+    { halfHour: 24, revenue: 600 },
+    { halfHour: 25, revenue: 120 },
+    { halfHour: 26, revenue: 0 },
+    { halfHour: 27, revenue: 300 },
+  ]);
+  assert.deepEqual(dayStats(data, "2026-11-09", "Салат").halfHourly, []);
 });

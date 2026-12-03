@@ -628,8 +628,7 @@ function App({ onExit }) {
 function routeFromHash() {
   const route = window.location.hash.replace(/^#\/?/, "");
   if (route === "student") return { role: "student" };
-  const admin = /^admin\/(canteen|entrance|coffee)$/.exec(route);
-  if (admin) return { role: "admin", point: admin[1] };
+  if (/^admin\/(canteen|entrance|coffee)$/.test(route)) return { role: "admin" };
   return null;
 }
 
@@ -657,11 +656,7 @@ function Root() {
           </div>
         }
       >
-        <AdminDashboard
-          pointId={route.point}
-          onPointChange={(point) => navigate("#/admin/" + point)}
-          onExit={() => navigate("#/")}
-        />
+        <AdminDashboard onExit={() => navigate("#/")} />
       </Suspense>
     );
   }
