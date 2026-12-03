@@ -140,23 +140,18 @@ export default function CampusMap3D({
       } catch {
         pt = null;
       }
-      if (
-        !pt ||
-        !Number.isFinite(pt.x) ||
-        !Number.isFinite(pt.y) ||
-        pt.x < 0 ||
-        pt.y < 0 ||
-        pt.x > width ||
-        pt.y > height
-      ) {
-        el.style.visibility = "hidden";
-        continue;
-      }
-      el.style.visibility = "";
-      const pinX = pt.x;
-      const pinY = pt.y;
+      const pinX = pt?.x;
+      const pinY = pt?.y;
+      const projected = Number.isFinite(pinX) && Number.isFinite(pinY);
+      const visible =
+        projected && pinX >= 0 && pinY >= 0 && pinX <= width && pinY <= height;
+      el.toggleAttribute("data-visible", visible);
+      el.toggleAttribute("inert", !visible);
+      // Keep tracking the projection while the pin fades at the edge.
+      if (!projected) continue;
       el.style.setProperty("--pin-x", pinX + "px");
       el.style.setProperty("--pin-y", pinY + "px");
+      if (!visible) continue;
       const label = el.querySelector(".pin-label");
       if (label) {
         const half = label.offsetWidth / 2 + 5;
@@ -476,8 +471,6 @@ export default function CampusMap3D({
                 else pinsRef.current.delete(item.key);
               }}
               className={"map-3d-pin" + (item.alt ? " is-alt" : "")}
-              data-visible="true"
-              tabIndex={0}
               aria-controls="venue-menu"
               aria-expanded={
                 preview?.id === item.key && !isBrief(preview.mode)
