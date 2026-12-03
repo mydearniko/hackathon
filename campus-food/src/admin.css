@@ -200,11 +200,12 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.admin-day-metrics small {
+  color: var(--muted);
+  font-size: 11px;
+}
 .admin-charts {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-.admin-mapping {
-  grid-column: 1 / -1;
 }
 .admin-revenue,
 .admin-dish-portions,
@@ -500,9 +501,6 @@
   }
   .admin-day-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .admin-mapping {
-    grid-column: auto;
   }
   .admin-chart-empty {
     min-height: 100px;

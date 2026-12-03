@@ -187,7 +187,6 @@ test("кабинет собирает все пять точек и раздел
     source("cafeteria_production"),
     source("cafeteria_transactions"),
     "canteen",
-    { mapping: source("menu_mapping") },
   );
   const entrance = dashboardFromCsv(
     null,
@@ -205,13 +204,11 @@ test("кабинет собирает все пять точек и раздел
     source("buffet_building_2_production"),
     source("buffet_building_2_transactions"),
     "buffet2",
-    { mapping: source("buffet_building_2_menu_mapping") },
   );
   const buffet3 = dashboardFromCsv(
     source("buffet_building_3_production"),
     source("buffet_building_3_transactions"),
     "buffet3",
-    { mapping: source("buffet_building_3_menu_mapping") },
   );
   const data = mergeDashboards([canteen, entrance, coffee, buffet2, buffet3]);
 
@@ -222,9 +219,6 @@ test("кабинет собирает все пять точек и раздел
     "buffet2",
     "buffet3",
   ]);
-  assert.equal(data.menuMapping.length, 4);
-  assert.equal(data.points.entrance.menuMapping, null);
-  assert.equal(data.points.buffet2.menuMapping.length, 3);
 
   const entranceStats = dayStats(data, "2026-11-09", "", "entrance");
   const coffeeStats = dayStats(data, "2026-11-09", "", "coffee");
@@ -236,4 +230,23 @@ test("кабинет собирает все пять точек и раздел
   assert.ok(buffet2Stats.revenue > 0);
   assert.ok(buffet2Stats.prepared > 0);
   assert.ok(buffet2Stats.wasteCost > 0);
+});
+
+test("продажи для сравнения со списаниями не включают напитки", () => {
+  const data = dashboardFromCsv(
+    source("buffet_building_3_production"),
+    source("buffet_building_3_transactions"),
+    "buffet3",
+  );
+  const stats = dayStats(data, "2026-11-27", "", "buffet3");
+  assert.equal(stats.sold, 149);
+  assert.equal(stats.prepared, 102);
+  assert.equal(stats.discarded, 16);
+  assert.equal(stats.preparedSold, 86);
+  assert.equal(stats.preparedSold, stats.prepared - stats.discarded);
+
+  const drink = dayStats(data, "2026-11-27", "Чай чёрный", "buffet3");
+  assert.equal(drink.sold, 35);
+  assert.equal(drink.prepared, null);
+  assert.equal(drink.preparedSold, 35);
 });
