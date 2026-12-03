@@ -1316,3 +1316,31 @@ h2 {
     height: 34px;
   }
 }
+.role-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #dce3d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #627065;
+  font-size: 10.5px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.role-exit:hover {
+  background: #f1f6ed;
+  color: #2d4d38;
+}
+@media (max-width: 620px) {
+  .role-exit {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .role-exit span {
+    display: none;
+  }
+}

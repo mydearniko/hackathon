@@ -6,6 +6,8 @@ import {
   evaluate,
   firstPeak,
   liveRows,
+  adminDataFromCsv,
+  adminStats,
   MAX_AGE,
 } from "../src/load.js";
 const source = (name) =>
@@ -80,4 +82,39 @@ test("API проверяет свежесть отдельно, игнориру
     ),
   );
   assert.ok(liveRows(null, now).every((p) => p.status === "unknown"));
+});
+
+
+test("кабинет заведения считает чеки, выручку, производство и соответствия меню", () => {
+  const admin = adminDataFromCsv(
+    "receipt_id,datetime,dish,quantity,unit_price_rub,service_minutes\n" +
+      "ST1,2026-11-09 10:51:00,Борщ,2,100,3\n" +
+      "ST1,2026-11-09 10:51:00,Паста,1,200,3\n" +
+      "ST2,2026-11-09 12:00:00,Борщ,1,100,4",
+    "receipt_id,datetime,location,dish,quantity,unit_price_rub\n" +
+      "CF1,2026-11-09 11:00:00,Кафе у входа,Сэндвич,1,150\n" +
+      "CF2,2026-11-09 11:05:00,Кофейня в корпусе Б,Суп дня,1,165",
+    "date,writeoff_time,dish,prepared_portions,written_off_portions,unit_cost_rub\n" +
+      "2026-11-09,15:00,Борщ,10,2,57\n" +
+      "2026-11-09,15:00,Паста,5,1,98",
+    "cafeteria_dish,cafe_dish\nБорщ,Суп дня",
+  );
+  const stats = adminStats(admin, "canteen", "2026-11-09");
+  assert.equal(stats.receipts, 2);
+  assert.equal(stats.revenue, 500);
+  assert.equal(stats.items, 4);
+  assert.equal(stats.averageCheck, 250);
+  assert.equal(stats.prepared, 15);
+  assert.equal(stats.writtenOff, 3);
+  assert.equal(stats.wasteCost, 212);
+  assert.equal(stats.writeoffRate, 0.2);
+  assert.deepEqual(stats.dishes.map((dish) => [dish.name, dish.quantity]), [
+    ["Борщ", 3],
+    ["Паста", 1],
+  ]);
+  assert.equal(stats.menuMapping[0].cafeDish, "Суп дня");
+  const cafe = adminStats(admin, "entrance", "2026-11-09");
+  assert.equal(cafe.receipts, 1);
+  assert.equal(cafe.revenue, 150);
+  assert.deepEqual(admin.dates, ["2026-11-09"]);
 });

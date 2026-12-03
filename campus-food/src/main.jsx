@@ -15,6 +15,7 @@ import {
   Repeat2,
   History,
   Map as MapIcon,
+  LogOut,
   X,
 } from "lucide-react";
 import {
@@ -31,6 +32,8 @@ import {
 import { useLive } from "./useLive.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap } from "./map.jsx";
+import EntryScreen from "./entry.jsx";
+import AdminDashboard from "./admin.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
@@ -353,7 +356,7 @@ class ErrorBoundary extends React.Component {
     );
   }
 }
-function App() {
+function App({ onExit }) {
   const [mode, setMode] = useState("student");
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
@@ -509,6 +512,15 @@ function App() {
           </div>
           <div className="hero-side">
             <button
+              type="button"
+              className="role-exit"
+              onClick={onExit}
+              aria-label="Сменить роль"
+            >
+              <LogOut size={14} aria-hidden="true" />
+              <span>Сменить роль</span>
+            </button>
+            <button
               ref={modeToggle}
               type="button"
               role="switch"
@@ -610,9 +622,44 @@ function App() {
     </>
   );
 }
+function routeFromHash() {
+  const route = window.location.hash.replace(/^#\/?/, "");
+  if (route === "student") return { role: "student" };
+  const admin = /^admin\/(canteen|entrance|coffee)$/.exec(route);
+  if (admin) return { role: "admin", point: admin[1] };
+  return null;
+}
+
+function Root() {
+  const [route, setRoute] = useState(routeFromHash);
+  useEffect(() => {
+    const update = () => setRoute(routeFromHash());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const navigate = (next) => {
+    if (window.location.hash === next) {
+      setRoute(routeFromHash());
+      return;
+    }
+    window.location.hash = next;
+  };
+  if (!route) return <EntryScreen onEnter={navigate} />;
+  if (route.role === "admin") {
+    return (
+      <AdminDashboard
+        pointId={route.point}
+        onPointChange={(point) => navigate("#/admin/" + point)}
+        onExit={() => navigate("#/")}
+      />
+    );
+  }
+  return <App onExit={() => navigate("#/")} />;
+}
+
 installLogging();
 createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
-    <App />
+    <Root />
   </ErrorBoundary>,
 );

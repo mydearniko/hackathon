@@ -1,0 +1,205 @@
+.entry-page {
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 8% 8%, #e8f0df 0, transparent 32%),
+    radial-gradient(circle at 92% 0%, #f6e9d7 0, transparent 34%),
+    #f7f8f4;
+  color: var(--ink);
+}
+.entry-shell {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 28px 0 34px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.entry-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.entry-brand img {
+  width: 116px;
+  height: auto;
+}
+.entry-intro {
+  margin: clamp(34px, 7vh, 76px) 0 26px;
+  max-width: 680px;
+}
+.entry-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 13px;
+  color: #4f6b57;
+  font-size: 12px;
+  font-weight: 650;
+}
+.entry-intro h1 {
+  margin: 0;
+  font-size: clamp(38px, 5.4vw, 72px);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  color: #1d3427;
+}
+.entry-lead {
+  margin: 17px 0 0;
+  max-width: 560px;
+  color: #617066;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.entry-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 6px;
+}
+.entry-role {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 300px;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid #dce2d8;
+  border-radius: 20px;
+  background: #ffffffd9;
+  box-shadow: 0 10px 30px #2b3d2e0a;
+}
+.entry-role-student {
+  background: linear-gradient(145deg, #ffffff 0%, #f3f8ef 100%);
+}
+.entry-role-admin {
+  background: linear-gradient(145deg, #fffdf9 0%, #fbf3e7 100%);
+}
+.entry-role-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #e4efdf;
+  color: #2f5d43;
+}
+.entry-role-admin .entry-role-icon {
+  background: #f3e6d2;
+  color: #7a5732;
+}
+.entry-role-label {
+  margin: 22px 0 5px;
+  color: #718076;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.entry-role h2 {
+  margin: 0;
+  color: #203a2b;
+  font-size: clamp(23px, 2.3vw, 30px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.entry-role p {
+  margin: 11px 0 20px;
+  color: #68746a;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.entry-role .entry-primary {
+  margin-top: auto;
+}
+.entry-select {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 12px;
+  color: #6f604f;
+  font-size: 11px;
+  font-weight: 650;
+}
+.entry-select select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #ddcdb8;
+  border-radius: 9px;
+  background: #fffdf9;
+  color: #4b3b2b;
+}
+.entry-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #2f5d43;
+  border-radius: 10px;
+  background: #2f5d43;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+.entry-primary:hover {
+  background: #244a35;
+}
+.entry-primary:active {
+  transform: translateY(1px);
+}
+.entry-primary-admin {
+  border-color: #725231;
+  background: #725231;
+}
+.entry-primary-admin:hover {
+  background: #5d4228;
+}
+.entry-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding-top: 30px;
+  color: #778278;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.entry-note svg {
+  flex: none;
+  color: #8b9b8c;
+}
+.entry-note span {
+  max-width: 720px;
+}
+@media (max-width: 760px) {
+  .entry-shell {
+    width: min(100% - 28px, 560px);
+    padding-top: 20px;
+  }
+  .entry-brand img {
+    width: 104px;
+  }
+  .entry-intro {
+    margin-top: 34px;
+  }
+  .entry-roles {
+    grid-template-columns: 1fr;
+  }
+  .entry-role {
+    min-height: 0;
+  }
+  .entry-note {
+    margin-top: 24px;
+    padding-top: 0;
+  }
+}
