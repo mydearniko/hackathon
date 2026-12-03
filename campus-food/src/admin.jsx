@@ -29,15 +29,15 @@ function FinancialSummary({ revenue, wasteCost }) {
   return (
     <dl className="admin-metrics" aria-label="Денежные итоги" aria-live="polite">
       <div className="admin-card admin-metric">
-        <dt>Доход от продаж</dt>
+        <dt>Выручка от продаж</dt>
         <dd className="admin-stat-value">{displayMoney(revenue)}</dd>
       </div>
       <div className="admin-card admin-metric admin-metric-loss">
-        <dt>Потери от списаний</dt>
+        <dt>Себестоимость списанных блюд</dt>
         <dd className="admin-stat-value">{displayMoney(wasteCost)}</dd>
       </div>
       <div className="admin-card admin-metric admin-metric-total">
-        <dt>Доход после списаний</dt>
+        <dt>Выручка за вычетом списаний</dt>
         <dd className="admin-stat-value">{displayMoney(revenueAfterWriteoffs)}</dd>
       </div>
     </dl>
@@ -57,7 +57,7 @@ function DayMetrics({ stats }) {
         <dd>{count(stats.sold)}</dd>
         {stats.sold !== null && stats.preparedSold !== null &&
           stats.preparedSold < stats.sold && (
-            <small>в т.ч. {stats.sold - stats.preparedSold} без приготовления</small>
+            <small>из них {stats.sold - stats.preparedSold} без записи о приготовлении</small>
           )}
       </div>
       <div>
@@ -103,7 +103,7 @@ function RevenuePanel({ stats }) {
       <div className="admin-card-head">
         <div>
           <h2 id="revenue-title">Выручка</h2>
-          <p>По 30 минут · ₽</p>
+          <p>Сумма продаж за каждые полчаса, ₽</p>
         </div>
       </div>
       {stats.halfHourly.length === 0 ? (
@@ -174,7 +174,7 @@ function PortionsPanel({ sold, discarded }) {
   return (
     <section className="admin-card admin-portions" aria-labelledby="portions-title">
       <div className="admin-card-head">
-        <h2 id="portions-title">Продано и не продано</h2>
+        <h2 id="portions-title">Сколько порций продали и списали</h2>
       </div>
       <div
         className="admin-donut"
@@ -193,7 +193,7 @@ function PortionsPanel({ sold, discarded }) {
           <small>{total ? roundedShare + "%" : "—"}</small>
         </li>
         <li className="admin-discarded">
-          <span>Не продано · списано</span><strong>{discarded ?? "Нет данных"}</strong>
+          <span>Списано</span><strong>{discarded ?? "Нет данных"}</strong>
           <small>{total ? (100 - roundedShare) + "%" : "—"}</small>
         </li>
       </ul>
@@ -259,11 +259,11 @@ function DemandSummary({ stats }) {
   const groups = demand ? [
     { label: !demand.lowest.length && demand.leaders.length > 1 ? "Одинаковый спрос" : "Лидер продаж",
       dishes: demand.leaders },
-    { label: "Наименьший спрос", dishes: demand.lowest },
+    { label: "Покупали реже всего", dishes: demand.lowest },
   ].filter(({ dishes }) => dishes.length) : [];
   return (
     <section className="admin-card admin-summary" aria-labelledby="demand-summary-title">
-      <h2 id="demand-summary-title">Спрос по блюдам</h2>
+      <h2 id="demand-summary-title">Какие блюда покупали чаще</h2>
       {demand ? (
         <div className="admin-demand-groups" aria-live="polite">
           {groups.map(({ label, dishes }) => (

@@ -1,4 +1,4 @@
-"""Build the case dashboard from the original canteen and adjacent café archives."""
+"""Compare the canteen with the venues listed on the project map."""
 import csv
 import json
 from collections import Counter, defaultdict
@@ -8,7 +8,24 @@ from statistics import mean, median
 from math import ceil, floor, sqrt
 
 ROOT = Path(__file__).resolve().parents[1]
-CANTEEN = "Столовая 1 корпуса"
+VENUES = {
+    venue["id"]: venue
+    for venue in json.loads((ROOT / "src/data/venues.json").read_text(encoding="utf-8"))
+}
+CANTEEN = "canteen"
+TRANSACTION_FILES = {
+    CANTEEN: "cafeteria_transactions",
+    "entrance": "adjacent_cafes_transactions",
+    "coffee": "adjacent_cafes_transactions",
+    "buffet2": "buffet_building_2_transactions",
+    "buffet3": "buffet_building_3_transactions",
+}
+MENU_MAPPINGS = {
+    "entrance": "menu_mapping",
+    "coffee": "menu_mapping",
+    "buffet2": "buffet_building_2_menu_mapping",
+    "buffet3": "buffet_building_3_menu_mapping",
+}
 WEEK = ["Пн", "Вт", "Ср", "Чт", "Пт"]
 
 
@@ -53,9 +70,14 @@ def build(folder=ROOT / "public/data"):
     receipts = defaultdict(dict)
     portions = Counter()
     dish_revenue = Counter()
-    for file in ("cafeteria_transactions", "adjacent_cafes_transactions"):
-        for row in rows(folder, file):
-            venue = row.get("location") or CANTEEN
+    transactions = {}
+    for venue, point in VENUES.items():
+        file = TRANSACTION_FILES.get(venue, venue + "_transactions")
+        if file not in transactions:
+            transactions[file] = rows(folder, file)
+        for row in transactions[file]:
+            if file == "adjacent_cafes_transactions" and row["location"] != point["csvName"]:
+                continue
             day, time = row["datetime"].split()
             slot = int(time[:2]) * 4 + int(time[3:5]) // 15
             bucket = receipts[venue, day]
@@ -65,12 +87,11 @@ def build(folder=ROOT / "public/data"):
             portions[venue, day, slot, row["dish"]] += qty
             dish_revenue[venue, row["dish"]] += qty * float(row["unit_price_rub"])
     counts = {key: Counter(ids.values()) for key, ids in receipts.items()}
-    cafes = sorted({v for v, _ in counts} - {CANTEEN})
+    available = {venue for venue, _ in counts}
     days = sorted(d for v, d in counts if v == CANTEEN)
     slots = sorted(s for c in counts.values() for s in c)
     hours = list(range(slots[0] // 4, slots[-1] // 4 + 1))
     grid = range(hours[0] * 4, (hours[-1] + 1) * 4)
-    pairs = rows(folder, "menu_mapping")
     waste = Counter()
     for row in rows(folder, "cafeteria_production"):
         waste[row["date"]] += int(row["written_off_portions"])
@@ -78,22 +99,25 @@ def build(folder=ROOT / "public/data"):
     next_monday = date.fromisoformat(days[-1])
     next_monday += timedelta(days=7 - next_monday.weekday())
     result = {"hours": hours, "period": [days[0], days[-1]], "threshold": limit,
-              "cafes": {}, "rules": []}
+              "reference": VENUES[CANTEEN]["name"], "venues": {}, "rules": []}
     candidates = defaultdict(list)
-    for cafe in cafes:
+    for cafe in (venue for venue in VENUES if venue != CANTEEN and venue in available):
         common = [d for d in days if (cafe, d) in counts]
         if not common:
             continue
         cafe_limit = threshold([counts[cafe, d][s] for d in common for s in grid])
-        metrics = {"heat": {}, "lags": [], "dishes": [], "limit": cafe_limit}
-        result["cafes"][cafe] = metrics
+        metrics = {"name": VENUES[cafe]["name"], "synthetic": VENUES[cafe].get("synthetic", False),
+                   "heat": {}, "lags": [], "dishes": [], "limit": cafe_limit}
+        result["venues"][cafe] = metrics
+        mapping = MENU_MAPPINGS.get(cafe)
+        pairs = rows(folder, mapping) if mapping else []
         for venue in (CANTEEN, cafe):
             matrix = []
             for wd in range(5):
                 sample = [d for d in common if date.fromisoformat(d).weekday() == wd]
                 matrix.append([round(mean(sum(counts[venue, d][h * 4 + i] for i in range(4))
                                           for d in sample), 1) if sample else None for h in hours])
-            metrics["heat"][venue] = matrix
+            metrics["heat"][VENUES[venue]["name"]] = matrix
         for d in common:
             apex = peak([counts[CANTEEN, d][s] for s in grid])[0]
             onset = peak([counts[cafe, d][s] for s in grid])[1]
@@ -116,6 +140,8 @@ def build(folder=ROOT / "public/data"):
                                                    [portions[cafe, d, s, dish] for d, s in active]),
                                       "high": a, "other": b, "delta": a-b if None not in (a, b) else None})
         metrics["dishes"].sort(key=lambda row: -(row["delta"] if row["delta"] is not None else -float("inf")))
+        if not pairs:
+            continue
         for wd in range(5):
             sample = [d for d in common if date.fromisoformat(d).weekday() == wd]
             if not sample:
@@ -141,7 +167,7 @@ def build(folder=ROOT / "public/data"):
                "waste": round(mean(sample), 1) if sample else None, "transfers": 0, "revenue": 0}
         if candidates[wd]:
             n, _, negslot, cafe, dish, revenue, cap = max(candidates[wd])
-            row.update(window=f"{clock(-negslot)}–{clock(-negslot+1)}", cafe=cafe, dish=dish,
+            row.update(window=f"{clock(-negslot)}–{clock(-negslot+1)}", venue=VENUES[cafe]["name"], dish=dish,
                        transfers=n, revenue=revenue, cafeLimit=cap)
         result["rules"].append(row)
     return result
