@@ -7,20 +7,12 @@ import {
   Sandwich,
   MapPin,
   Info,
-  SlidersHorizontal,
   CalendarDays,
-  Clock3,
   ChevronDown,
   Play,
   Pause,
-  ChartNoAxesColumnIncreasing,
-  History,
-  Map as MapIcon,
   X,
   University,
-  Radio,
-  Store,
-  ChevronRight,
 } from "lucide-react";
 import {
   STATUS,
@@ -64,35 +56,53 @@ function Badge({ status }) {
 function Timeline({ history, day, minute, change }) {
   const values = useMemo(
     () =>
-      minutes.map((t) =>
-        evaluate(history, day, t).reduce((sum, p) => sum + (p.count ?? 0), 0),
-      ),
+      minutes.map((t) => {
+        const observed = evaluate(history, day, t).filter((p) => p.count != null);
+        return {
+          count: observed.reduce((sum, p) => sum + p.count, 0),
+          coverage: observed.length,
+        };
+      }),
     [history, day],
   );
-  const max = Math.max(1, ...values);
+  const max = Math.max(1, ...values.map((v) => v.count));
+  const selected = values[minutes.indexOf(minute)];
+  const coverageLabel =
+    selected.coverage === 3 ? "По всему кампусу" :
+      selected.coverage ? `Данные по точкам: ${selected.coverage} из 3` : "Нет данных";
   return (
     <div className="timeline">
-      <div className="bars" aria-hidden="true">
-        {values.map((n, i) => (
-          <i
-            key={i}
-            style={{ height: 6 + (n / max) * 86 + "%" }}
-            className={minutes[i] <= minute ? "past" : ""}
-          />
-        ))}
+      <div className="reading">
+        <div>
+          <strong>Чеки за 15 минут</strong>
+          <small>{coverageLabel}</small>
+        </div>
+        <span className="reading-count">{selected.coverage ? selected.count : "—"}</span>
       </div>
-      <input
-        type="range"
-        min={START}
-        max={END}
-        step={STEP}
-        value={minute}
-        aria-label="Время на шкале загрузки"
-        aria-valuetext={clock(minute)}
-        onChange={(e) => change(Number(e.target.value))}
-      />
+      <div className="plot">
+        <div className="bars" aria-hidden="true">
+          {values.map(({ count, coverage }, i) => (
+            <i
+              key={minutes[i]}
+              style={{ height: coverage ? 4 + (count / max) * 96 + "%" : 0 }}
+              className={minutes[i] === minute ? "selected" : ""}
+            />
+          ))}
+        </div>
+        <input
+          type="range"
+          min={START}
+          max={END}
+          step={STEP}
+          value={minute}
+          aria-label="Время на шкале загрузки"
+          aria-valuetext={clock(minute)}
+          onChange={(e) => change(Number(e.target.value))}
+        />
+      </div>
       <div className="ticks">
         <span>{clock(START)}</span>
+        <span>Выбрано {clock(minute)}</span>
         <span>{clock(END)}</span>
       </div>
     </div>
@@ -111,22 +121,15 @@ function DemoPanel({
 }) {
   const dates = Object.keys(history?.days ?? {}).sort();
   return (
-    <aside className="panel demo-panel" id="demo-panel">
-      <div className="demo-heading">
-        <span className="square">
-          <SlidersHorizontal size={20} />
-        </span>
-        <h2>Панель демо</h2>
-      </div>
-      <div className="demo-label">
-        <History size={15} />
-        Демо по историческим данным
+    <aside className="panel demo-panel" id="demo-panel" aria-labelledby="archive-title">
+      <div className="archive-heading">
+        <h2 id="archive-title">Архив загрузки</h2>
+        <p>Демо по историческим данным</p>
       </div>
       <div className="inputs">
         <label>
           Дата
           <div className="select-box">
-            <CalendarDays />
             <select
               aria-label="Дата"
               value={day}
@@ -138,13 +141,12 @@ function DemoPanel({
                 </option>
               ))}
             </select>
-            <ChevronDown />
+            <ChevronDown aria-hidden="true" />
           </div>
         </label>
         <label>
           Время
           <div className="select-box">
-            <Clock3 />
             <select
               aria-label="Время"
               value={minute}
@@ -156,13 +158,9 @@ function DemoPanel({
                 </option>
               ))}
             </select>
-            <ChevronDown />
+            <ChevronDown aria-hidden="true" />
           </div>
         </label>
-      </div>
-      <div className="chart-label">
-        <span>Поток чеков</span>
-        <span>За день</span>
       </div>
       <Timeline
         history={history}
@@ -172,9 +170,9 @@ function DemoPanel({
       />
       <button className="play" disabled={!history} onClick={onPlay}>
         {playing ? (
-          <Pause size={17} fill="currentColor" />
+          <Pause size={16} aria-hidden="true" />
         ) : (
-          <Play size={16} fill="currentColor" />
+          <Play size={16} aria-hidden="true" />
         )}
         {playing
           ? "Пауза"
@@ -183,9 +181,8 @@ function DemoPanel({
             : "Воспроизвести обеденный пик"}
       </button>
       <p className="step">
-        <Clock3 size={14} />
         {error
-          ? "Не удалось прочитать CSV"
+          ? "Не удалось загрузить архив"
           : !history
             ? "Загружаем чеки…"
             : "Шаг воспроизведения — 5 минут"}
@@ -193,7 +190,7 @@ function DemoPanel({
     </aside>
   );
 }
-function Card({ point, history, day, minute, show, live }) {
+function Card({ point, history, day, minute, show, live, selected }) {
   const Icon = icons[point.id];
   const series = live
     ? []
@@ -207,30 +204,29 @@ function Card({ point, history, day, minute, show, live }) {
   const max = Math.max(1, ...series.map((v) => v ?? 0));
   return (
     <button
-      className={"place panel " + point.id}
+      className="place panel"
       onClick={() => show(point.id)}
+      aria-pressed={selected}
       aria-label={
-        point.name + ", " + STATUS[point.status] + ". Показать на карте"
+        `${point.name}. ${STATUS[point.status]}. Чеки за 15 минут: ${point.count ?? "нет данных"}. Показать на карте`
       }
     >
       <div className="place-top">
         <span className="food-icon">
-          <Icon size={23} />
+          <Icon size={18} aria-hidden="true" />
         </span>
         <div>
           <h3>{point.name}</h3>
           <span className="place-type">{point.type}</span>
         </div>
-        <ChevronRight className="card-chevron" size={16} />
+        <MapPin className="card-pin" size={16} aria-hidden="true" />
       </div>
       <Badge status={point.status} />
       <div className="card-foot">
-        <span>
-          Чеков за 15 мин <b>{point.count ?? "—"}</b>
-        </span>
+        <span>Чеки за 15 минут <strong>{point.count ?? "—"}</strong></span>
         {!live && (
           <div
-            className={"mini-bars " + point.status}
+            className="mini-bars"
             title="Динамика чеков за последний час"
             aria-hidden="true"
           >
@@ -254,13 +250,8 @@ function Nearby() {
   return (
     <section className="nearby panel" aria-label="Где поесть рядом">
       <div className="near-title">
-        <span className="square">
-          <Store />
-        </span>
-        <div>
-          <h2>Где поесть рядом</h2>
-          <p>Все три точки кампуса сейчас загружены.</p>
-        </div>
+        <h2>Где поесть рядом</h2>
+        <p>В выбранное время высокая загрузка во всех трёх точках.</p>
       </div>
       <div className="near-list">
         {places.map((p) => (
@@ -291,6 +282,7 @@ function App() {
   const [playing, setPlaying] = useState(false),
     [paused, setPaused] = useState(false);
   const [focus, setFocus] = useState(null);
+  const [selectedPoint, setSelectedPoint] = useState(null);
   const help = useRef(null),
     mapSection = useRef(null);
   const live = useLive(api);
@@ -354,17 +346,16 @@ function App() {
         <div className="wrap header-inner">
           <a className="brand" href="#overview" aria-label="Кампус Еда, обзор">
             <span className="logo">
-              <Utensils size={23} />
+              <Utensils size={18} aria-hidden="true" />
             </span>
             Кампус<span className="brand-light">Еда</span>
           </a>
           <nav aria-label="Разделы">
             <a className="active" href="#overview">
-              <MapIcon size={16} />
               Обзор кампуса
             </a>
             <button onClick={() => help.current?.showModal()}>
-              <Info size={16} />О сервисе
+              О сервисе
             </button>
           </nav>
           <span className="city">
@@ -374,19 +365,18 @@ function App() {
         </div>
       </header>
       <main className="wrap" id="overview">
-        <section className="hero">
+        <div className="page-intro">
           <div>
-            <div className="eyebrow">
-              <span />
-              САРАТОВ · КАМПУС СГТУ
-            </div>
-            <h1>
-              Где поесть в СГТУ<span className="title-dot">.</span>
-            </h1>
-            <p>Выберите, где пообедать, по загрузке точек на карте.</p>
+            <h1>Где поесть в СГТУ</h1>
+            <p>Сравните загрузку столовой и кафе на карте кампуса</p>
           </div>
-          <img src={import.meta.env.BASE_URL + "lunch.jpg"} alt="" className="hero-art" />
-        </section>
+          {api ? <span className="snapshot">Данные касс</span> : (
+            <a className="snapshot" href="#demo-panel">
+              <CalendarDays size={16} aria-hidden="true" />
+              <span>Архив · {dateLabel(day)} · {clock(minute)}</span>
+            </a>
+          )}
+        </div>
         <div className="dashboard">
           <section
             className="map-panel panel"
@@ -394,25 +384,18 @@ function App() {
             aria-label="Карта кампуса"
           >
             <div className="map-heading">
-              <div className="section-title">
-                <MapIcon size={21} />
-                <h2>Карта кампуса</h2>
-              </div>
+              <h2>Карта кампуса</h2>
               <span className="approx">
-                <Info size={13} />
+                <Info size={16} aria-hidden="true" />
                 Расположение примерное
               </span>
             </div>
-            <CampusMap rows={rows} focus={focus} demo={!api} />
-            {!api && (
-              <a className="mobile-demo" href="#demo-panel">
-                <History size={13} />
-                <span>Демо по историческим данным</span>
-                <strong>
-                  {day.slice(-2)}.{day.slice(5, 7)} · {clock(minute)}
-                </strong>
-              </a>
-            )}
+            <CampusMap
+              rows={rows}
+              focus={focus}
+              demo={!api}
+              onSelect={setSelectedPoint}
+            />
             <div className="legend" aria-label="Условные обозначения">
               {Object.entries(STATUS).map(([key, v]) => (
                 <span className={key} key={key}>
@@ -424,10 +407,7 @@ function App() {
           </section>
           {api ? (
             <aside className="panel live-panel">
-              <div className="section-title">
-                <Radio />
-                <h2>Живые данные</h2>
-              </div>
+              <h2>Живые данные</h2>
               <p>Обновление каждые 30 секунд</p>
               <p>
                 {live.failed
@@ -452,14 +432,8 @@ function App() {
         {rows.every((p) => p.status === "high") && <Nearby />}
         <section className="places">
           <div className="places-heading">
-            <div className="section-title">
-              <h2>Точки питания</h2>
-              <span className="counter">3</span>
-            </div>
-            <span className="metric">
-              <ChartNoAxesColumnIncreasing size={16} />
-              Оценка загрузки по чекам
-            </span>
+            <h2>Точки питания</h2>
+            <span className="metric">Оценка загрузки по чекам</span>
           </div>
           <div className="cards">
             {rows.map((p) => (
@@ -469,6 +443,7 @@ function App() {
                 day={day}
                 minute={minute}
                 show={show}
+                selected={selectedPoint === p.id}
                 live={!!api}
                 key={p.id}
               />
@@ -484,13 +459,14 @@ function App() {
         <span>Время саратовское · UTC+4</span>
       </footer>
       <dialog
+        aria-labelledby="about-title"
         ref={help}
         onClick={(e) => {
           if (e.target === help.current) help.current.close();
         }}
       >
         <div className="dialog-head">
-          <h2>О сервисе</h2>
+          <h2 id="about-title">О сервисе</h2>
           <button aria-label="Закрыть" onClick={() => help.current.close()}>
             <X />
           </button>

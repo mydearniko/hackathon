@@ -64,7 +64,7 @@ function popup(p, demo) {
   return box;
 }
 
-export function CampusMap({ rows, focus, demo }) {
+export function CampusMap({ rows, focus, demo, onSelect }) {
   const node = useRef(null),
     mapRef = useRef(null),
     markers = useRef({}),
@@ -85,8 +85,12 @@ export function CampusMap({ rows, focus, demo }) {
     drawBase(map);
     mapView(map);
     const resize = new ResizeObserver(() => {
-      map.invalidateSize();
-      mapView(map);
+      map.invalidateSize({ pan: false });
+      const openMarker = Object.values(markers.current).find((marker) =>
+        marker.isPopupOpen(),
+      );
+      if (openMarker) openMarker.getPopup().update();
+      else mapView(map);
     });
     resize.observe(node.current);
     return () => {
@@ -116,6 +120,8 @@ export function CampusMap({ rows, focus, demo }) {
           autoPanPadding: [18, 15],
           maxWidth: 215,
         });
+        m.on("popupopen", () => onSelect(p.id));
+        m.on("popupclose", () => onSelect((current) => current === p.id ? null : current));
         markers.current[p.id] = m;
       } else {
         m.setIcon(markerIcon(p));
@@ -125,7 +131,7 @@ export function CampusMap({ rows, focus, demo }) {
       el.setAttribute("aria-label", p.name + ", " + STATUS[p.status]);
       last.current[p.id] = key;
     }
-  }, [rows, demo]);
+  }, [rows, demo, onSelect]);
   useEffect(() => {
     if (!focus) return;
     const m = markers.current[focus.id];
