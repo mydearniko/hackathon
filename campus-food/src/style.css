@@ -164,6 +164,12 @@ button:disabled {
   height: auto;
   margin-right: 12px;
 }
+.hero-side {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+}
 .panel {
   background: #fff;
   border: 1px solid var(--line);
@@ -999,6 +1005,9 @@ h2 {
     width: 64px;
     margin: 0;
   }
+  .hero-side {
+    gap: 10px;
+  }
   .map-heading {
     min-height: 47px;
     padding: 0 11px;
@@ -1172,6 +1181,9 @@ h2 {
 }
 @media (max-width: 620px) and (max-height: 760px) {
   .demo-chart {
+    display: none;
+  }
+  .demo-wrap.open + .map-panel .legend {
     display: none;
   }
 }

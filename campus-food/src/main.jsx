@@ -363,6 +363,7 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [selectedPlace, setSelectedPlace] = useState(null);
+  const [mapMode, setMapMode] = useState("3d");
   const menuSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
@@ -506,11 +507,25 @@ function App() {
             </h1>
             <p>Выберите, где пообедать, по загрузке точек на карте.</p>
           </div>
-          <img
-            src={import.meta.env.BASE_URL + "logo_small.svg"}
-            alt="СГТУ имени Гагарина Ю. А."
-            className="hero-art"
-          />
+          <div className="hero-side">
+            <button
+              ref={modeToggle}
+              type="button"
+              role="switch"
+              className="mode-toggle"
+              aria-checked={demoMode}
+              aria-controls="demo-panel"
+              onClick={toggleDemo}
+            >
+              Демо
+              <span className="mode-toggle-track" aria-hidden="true" />
+            </button>
+            <img
+              src={import.meta.env.BASE_URL + "logo_small.svg"}
+              alt="СГТУ имени Гагарина Ю. А."
+              className="hero-art"
+            />
+          </div>
         </section>
         <div
           className={"demo-wrap" + (demoMode ? " open" : "")}
@@ -551,18 +566,6 @@ function App() {
                 <Info size={13} />
                 Расположение примерное
               </span>
-              <button
-                ref={modeToggle}
-                type="button"
-                role="switch"
-                className="mode-toggle"
-                aria-checked={demoMode}
-                aria-controls="demo-panel"
-                onClick={toggleDemo}
-              >
-                Демо
-                <span className="mode-toggle-track" aria-hidden="true" />
-              </button>
             </div>
           </div>
           {!demoMode && (!api || live.failed) && (
@@ -580,6 +583,8 @@ function App() {
                 demo={demoMode}
                 selectedId={selectedPlace?.id}
                 onSelect={choosePlace}
+                mode={mapMode}
+                onModeChange={setMapMode}
               />
               <div
                 className="legend"
