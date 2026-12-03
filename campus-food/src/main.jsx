@@ -39,7 +39,7 @@ import { formatRouteDistance } from "./sort.js";
 import { Places } from "./Places.jsx";
 import { VenueStatus } from "./venue-status.jsx";
 import { VenueIcon } from "./venue-icon.jsx";
-import { BRAND_TAGLINE, BrandName, RoleButton } from "./brand.jsx";
+import { SiteHeader } from "./brand.jsx";
 import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
@@ -67,9 +67,7 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, arrival }) {
-  const [menus, setMenus] = useState(null);
-  const [error, setError] = useState(false);
+function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, menus, menuError, arrival }) {
   const panelRef = useRef(null);
   const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
   useLayoutEffect(() => {
@@ -77,16 +75,6 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, arr
     if (mode === "keyboard" || mode === "list")
       panelRef.current?.focus({ preventScroll: true });
   }, [mode, selection?.id]);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchMenus(controller.signal)
-      .then(setMenus)
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, []);
-
   const place = selection?.place;
   const dishes = selection && !place ? menus?.[selection.id] : null;
   return (
@@ -193,7 +181,7 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, arr
               </ul>
             ) : (
               <p>
-                {error
+                {menuError
                   ? "Не удалось загрузить меню."
                   : menus
                     ? "Для этой точки нет меню."
@@ -448,7 +436,7 @@ class ErrorBoundary extends React.Component {
     );
   }
 }
-function App({ onExit }) {
+function App({ onRoleChange }) {
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
   const [day, setDay] = useState("2026-11-20");
@@ -459,6 +447,8 @@ function App({ onExit }) {
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(null);
   const [origin, setOrigin] = useState(null);
+  const [menus, setMenus] = useState(null);
+  const [menuError, setMenuError] = useState(false);
   const [pickingOrigin, setPickingOrigin] = useState(false);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
@@ -484,6 +474,15 @@ function App({ onExit }) {
       controller.abort();
     };
   }, [history]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchMenus(controller.signal)
+      .then(setMenus)
+      .catch(() => {
+        if (!controller.signal.aborted) setMenuError(true);
+      });
+    return () => controller.abort();
+  }, []);
   const peak = useMemo(() => firstPeak(history, day, rowsFor), [history, day]);
   useEffect(() => {
     if (!playing || !demoMode || !ready) return;
@@ -596,35 +595,29 @@ function App({ onExit }) {
     setPickingOrigin(false);
   }
   return (
-    <main className="wrap" id="overview">
-      <header className="hero">
-        <div className="hero-copy">
-          <h1><BrandName /></h1>
-          <p>{BRAND_TAGLINE}</p>
-        </div>
-        <DemoPanel
-          open={demoMode}
-          onToggle={toggleDemo}
-          history={history}
-          day={day}
-          minute={minute}
-          setDay={chooseDay}
-          setMinute={chooseMinute}
-          speed={speed}
-          setSpeed={setSpeed}
-          onPlay={play}
-          playing={playing}
-          paused={paused}
-          playhead={playhead}
-          error={error}
-        />
-        <img
-          src={import.meta.env.BASE_URL + "logo_small.svg"}
-          alt="СГТУ имени Гагарина Ю. А."
-          className="hero-art"
-        />
-        <RoleButton onClick={onExit} />
-      </header>
+    <>
+      <SiteHeader
+        onRoleChange={onRoleChange}
+        demo={
+          <DemoPanel
+            open={demoMode}
+            onToggle={toggleDemo}
+            history={history}
+            day={day}
+            minute={minute}
+            setDay={chooseDay}
+            setMinute={chooseMinute}
+            speed={speed}
+            setSpeed={setSpeed}
+            onPlay={play}
+            playing={playing}
+            paused={paused}
+            playhead={playhead}
+            error={error}
+          />
+        }
+      />
+      <main className="wrap" id="overview">
       <section
         className="map-panel panel"
         aria-labelledby="map-title"
@@ -637,7 +630,7 @@ function App({ onExit }) {
         <div className="map-heading">
           <div className="section-title">
             <MapIcon size={21} aria-hidden="true" />
-            <h2 id="map-title">Места поблизости</h2>
+            <h1 id="map-title">Места поблизости</h1>
           </div>
           {ready && (
             <p className="map-snapshot">
@@ -688,11 +681,15 @@ function App({ onExit }) {
             origin={origin}
             pickingOrigin={pickingOrigin}
             arrival={selection ? arrival[selection.id] : null}
+            menus={menus}
+            menuError={menuError}
           />
         </div>
       </section>
       <Places
         rows={rows}
+        menus={menus}
+        menuError={menuError}
         selectedId={selection?.id}
         routes={routes}
         origin={origin}
@@ -700,6 +697,7 @@ function App({ onExit }) {
         onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
       />
     </main>
+    </>
   );
 }
 function routeFromHash() {
@@ -724,25 +722,28 @@ function Root() {
     }
     window.location.hash = next;
   };
-  if (!route) return <EntryScreen onEnter={navigate} />;
-  if (route.role === "admin") {
+  const role = route?.role ?? "entry";
+  if (role === "student") {
     return (
-      <Suspense
-        fallback={
-          <div style={{ padding: 40, fontSize: 13, color: "#5f6a61" }}>
-            Загрузка кабинета…
-          </div>
-        }
-      >
-        <AdminDashboard
-          pointId={route.point}
-          onPointChange={(point) => navigate("#/admin/" + point)}
-          onExit={() => navigate("#/")}
-        />
-      </Suspense>
+      <div key={role} className="app-shell app-shell--student">
+        <App onRoleChange={() => navigate("#/")} />
+      </div>
     );
   }
-  return <App onExit={() => navigate("#/")} />;
+  return (
+    <div key={role} className={`app-shell app-shell--${role}`}>
+      <SiteHeader onRoleChange={route ? () => navigate("#/") : undefined} />
+      {role === "entry" && <EntryScreen onEnter={navigate} />}
+      {role === "admin" && (
+        <Suspense fallback={<main className="admin-loading" role="status">Загрузка кабинета…</main>}>
+          <AdminDashboard
+            pointId={route.point}
+            onPointChange={(point) => navigate("#/admin/" + point)}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
 }
 
 installLogging();

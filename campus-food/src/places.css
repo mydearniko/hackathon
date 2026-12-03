@@ -23,6 +23,7 @@
 }
 .campus-sort {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 3px;
   border-radius: 9px;
@@ -95,3 +96,51 @@
   font-weight: 650;
 }
 
+.venue-route-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.campus-places-controls,
+.lunch-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.campus-places-controls {
+  gap: 8px 14px;
+}
+.lunch-budget {
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.lunch-budget select {
+  min-height: 40px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+.lunch-budget-note,
+.lunch-budget-result {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lunch-budget-result:not(:empty),
+.place-lunch-price {
+  color: var(--forest);
+  font-weight: 650;
+}
+
+
+.place-lunch {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+}

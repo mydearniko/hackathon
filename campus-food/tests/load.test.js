@@ -14,6 +14,7 @@ import {
   END,
   STEP,
 } from "../src/load.js";
+import { cheapestLunch, fitsLunchBudget, sortPlaces } from "../src/sort.js";
 import {
   dashboardFromCsv,
   dayStats,
@@ -42,6 +43,29 @@ const archive = demoHistoryFromCsv(
   source("khlebnitsa_transactions"),
   source("doner_transactions"),
 );
+
+test("до 150 ₽ остаются обеденные блюда, отсортированные по цене", () => {
+  const menus = menusFromCsv(
+    source("cafeteria_transactions"),
+    source("adjacent_cafes_transactions"),
+    source("buffet_building_2_transactions"),
+    source("buffet_building_3_transactions"),
+  );
+  const points = Object.entries(menus).map(([id, menu]) => ({
+    name: id,
+    lunch: cheapestLunch(menu),
+  }));
+  const result = sortPlaces(points.filter(({ lunch }) => fitsLunchBudget(lunch, 150)), "price");
+  assert.deepEqual(result.map(({ lunch: { name, price } }) => ({ name, price })), [
+    { name: "Самса с курицей", price: 105 },
+    { name: "Борщ", price: 125 },
+    { name: "Суп дня", price: 139 },
+  ]);
+  assert.equal(cheapestLunch([{ name: "Чай чёрный", price: 50 }]), null);
+  assert.equal(fitsLunchBudget({ price: 150 }, 150), true);
+  assert.equal(fitsLunchBudget(null, 150), false);
+  assert.equal(fitsLunchBudget(null, null), true);
+});
 
 test("меню собираются из чеков каждой точки", () => {
   const menus = menusFromCsv(

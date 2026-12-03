@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Database, RefreshCw } from "lucide-react";
 import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
 import { POINTS, fetchHistory } from "./load.js";
-import { BrandName, RoleButton } from "./brand.jsx";
 import { ManagerReport } from "./manager-report.jsx";
 import { PointSelect } from "./point-select.jsx";
 import "./admin.css";
@@ -289,7 +288,7 @@ function DemandSummary({ stats }) {
   );
 }
 
-export default function AdminDashboard({ pointId, onPointChange, onExit }) {
+export default function AdminDashboard({ pointId, onPointChange }) {
   const point = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
   const [data, setData] = useState(null);
   const [history, setHistory] = useState(null);
@@ -336,22 +335,6 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
 
   return (
     <main className="admin-page">
-      <header className="admin-header">
-        <div className="admin-header-inner">
-          <div className="admin-brand">
-            <img
-              src={import.meta.env.BASE_URL + "logo_small.svg"}
-              alt="СГТУ имени Гагарина Ю. А."
-            />
-            <div>
-              <BrandName />
-              <small>Кабинет заведения</small>
-            </div>
-          </div>
-          <RoleButton onClick={onExit} />
-        </div>
-      </header>
-
       <div className="admin-shell">
         <nav className="report-nav" aria-label="Разделы кабинета">
           {["Заведение", "Сравнение спроса", "Рекомендации для управляющего"].map((item) => (
