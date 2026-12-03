@@ -473,35 +473,30 @@ h2 {
   border-top: 1px solid #dce1d8;
 }
 .legend {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  row-gap: 6px;
-  padding: 10px 0 0;
+  min-height: 45px;
+  padding: 9px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.legend::before {
-  content: "";
-  grid-column: 1 / -1;
-  height: 7px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right in srgb,
-    var(--green) 12.5%,
-    var(--yellow) 37.5%,
-    var(--red) 62.5% 75%,
-    var(--gray) 75%
-  );
-}
-.legend span {
-  padding-inline: 3px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.3;
-  color: #525c54;
-}
+.legend span,
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.legend span {
+  font-size: 12px;
+  color: #525c54;
+}
+.legend i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--status);
 }
 .badge i {
   height: 4px;
@@ -795,6 +790,23 @@ h2 {
   flex-direction: column;
   gap: 5px;
   min-width: 190px;
+}
+.demo-speed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #566158;
+  font-size: 12px;
+  font-weight: 540;
+}
+.demo-speed .select-box {
+  width: 72px;
+  margin: 0;
+}
+.demo-speed select {
+  height: 32px;
+  padding-left: 9px;
 }
 .play {
   width: 100%;
@@ -1187,6 +1199,10 @@ dialog p:last-child {
   .student-status {
     padding: 0 15px 9px;
   }
+  .legend {
+    justify-content: flex-start;
+    column-gap: 13px;
+  }
   .cards {
     gap: 12px;
   }
@@ -1236,6 +1252,9 @@ dialog p:last-child {
   }
   .food-icon svg {
     width: 18px;
+  }
+  .legend {
+    justify-content: space-between;
   }
   .header-inner {
     gap: 32px;
@@ -1354,6 +1373,13 @@ dialog p:last-child {
   }
   .map-menu-layout {
     --campus-map-height: 260px;
+  }
+  .legend {
+    min-height: 48px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    padding: 8px 12px;
   }
   .legend span {
     font-size: 11px;

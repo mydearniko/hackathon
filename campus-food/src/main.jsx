@@ -183,6 +183,8 @@ function DemoPanel({
   minute,
   setDay,
   setMinute,
+  speed,
+  setSpeed,
   onPlay,
   playing,
   paused,
@@ -271,6 +273,18 @@ function DemoPanel({
             />
           </div>
           <div className="demo-playback">
+            <label className="demo-speed">
+              <span>Скорость</span>
+              <div className="select-box">
+                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                  <option value="0.5">0,5×</option>
+                  <option value="1">1×</option>
+                  <option value="1.5">1,5×</option>
+                  <option value="2">2×</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
             <button type="button" className="play" onClick={onPlay}>
               <span className="play-icon" aria-hidden="true">
                 <Pause
@@ -437,6 +451,7 @@ function App() {
   const [error, setError] = useState(false);
   const [day, setDay] = useState("2026-11-20");
   const [minute, setMinute] = useState(INITIAL_MINUTE);
+  const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [focus, setFocus] = useState(null);
@@ -506,7 +521,7 @@ function App() {
       const atPeak = peak != null && current >= peak && current < peak + STEP;
       const elapsed = Math.min(100, Math.max(0, now - previous));
       const stepDuration = atPeak ? DEMO_PEAK_STEP_MS : DEMO_STEP_MS;
-      let next = current + (elapsed * STEP) / stepDuration;
+      let next = current + (elapsed * STEP * speed) / stepDuration;
       // Give the last sample the same screen time as any other five-minute slot.
       if (next >= END + STEP) next = START + next - END - STEP;
       previous = now;
@@ -528,7 +543,7 @@ function App() {
 
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [playing, demoMode, ready, peak]);
+  }, [playing, demoMode, ready, peak, speed]);
   function toggleDemo() {
     if (demoMode) {
       closeDemo(false);
@@ -651,6 +666,8 @@ function App() {
               minute={minute}
               setDay={chooseDay}
               setMinute={chooseMinute}
+              speed={speed}
+              setSpeed={setSpeed}
               onPlay={play}
               playing={playing}
               paused={paused}
@@ -694,9 +711,12 @@ function App() {
                 selectedId={selectedPlace?.id}
                 onSelect={choosePlace}
               />
-              <div className="legend" role="group" aria-label="Шкала загрузки">
+              <div className="legend" role="group" aria-label="Условные обозначения">
                 {Object.entries(STATUS).map(([key, v]) => (
-                  <span key={key}>{v}</span>
+                  <span className={key} key={key}>
+                    <i aria-hidden="true" />
+                    {v}
+                  </span>
                 ))}
               </div>
             </div>
