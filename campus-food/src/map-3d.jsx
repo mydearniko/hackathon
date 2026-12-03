@@ -8,12 +8,14 @@ import React, {
 } from "react";
 import {
   LocateFixed,
+  MapPin,
   Minus,
   Plus,
   RotateCcw,
   RotateCw,
 } from "lucide-react";
 import geography from "./data/geography.json";
+import { formatRouteDistance } from "./sort.js";
 import { STATUS } from "./load.js";
 import { VenueStatus } from "./venue-status.jsx";
 import { VenueIcon } from "./venue-icon.jsx";
@@ -32,10 +34,18 @@ export default function CampusMap3D({
   preview,
   setPreview,
   onFail,
+  origin,
+  onPlaceOrigin,
+  pickingOrigin,
+  setPickingOrigin,
+  route,
 }) {
   const hostRef = useRef(null),
     canvasRef = useRef(null),
     popupRef = useRef(null),
+    originMarkerRef = useRef(null),
+    originRef = useRef(null),
+    routeRef = useRef(null),
     pinsRef = useRef(new Map()),
     sceneRef = useRef(null),
     failRef = useRef(onFail),
@@ -49,6 +59,8 @@ export default function CampusMap3D({
     pinch = useRef(null);
   const [ready, setReady] = useState(false);
   failRef.current = onFail;
+  originRef.current = origin;
+  routeRef.current = route;
 
   const pointItems = useMemo(
     () =>
@@ -122,7 +134,7 @@ export default function CampusMap3D({
     let moving = false;
     try {
       moving = scene.advance?.() === true;
-      scene.render();
+      scene.render(routeRef.current);
     } catch {
       failRef.current?.();
       return false;
@@ -163,6 +175,12 @@ export default function CampusMap3D({
               : 0;
         el.style.setProperty("--label-shift", shift + "px");
       }
+    }
+    const originMarker = originMarkerRef.current;
+    if (originMarker && originRef.current) {
+      const { x, y } = scene.project(originRef.current);
+      originMarker.hidden = !(x >= 0 && x <= width && y >= 0 && y <= height);
+      originMarker.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
     }
     placePopup(scene, width, height);
     return moving;
@@ -348,9 +366,33 @@ export default function CampusMap3D({
     placePopup(scene, host.clientWidth, host.clientHeight);
   }, [ready, popupItem, placePopup]);
 
+  useLayoutEffect(() => {
+    if (!ready || preview?.mode !== "list") return;
+    const host = hostRef.current;
+    const coords = geography.points[preview.id];
+    if (!host || !coords) return;
+
+    act((scene) => {
+      const { clientWidth: width, clientHeight: height } = host;
+      const point = scene.project(coords);
+      if (!point || !width || !height) return;
+      const margin = 52;
+      if (
+        point.x >= margin && point.x <= width - margin &&
+        point.y >= margin && point.y <= height - margin
+      ) return;
+
+      scene.focusOn(coords, width / 2, height / 2, {
+        animate: true,
+        duration: motionDuration(),
+      });
+      schedule();
+    });
+  }, [ready, preview, act, motionDuration, schedule]);
+
   useEffect(() => {
     schedule();
-  }, [pinItems, schedule]);
+  }, [origin, pinItems, route, schedule]);
 
   function pointerStart(event) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -358,7 +400,11 @@ export default function CampusMap3D({
     pointers.current.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
+      canPlaceOrigin: pickingOrigin && pointers.current.size === 0,
     });
+    if (pointers.current.size > 1) {
+      for (const pointer of pointers.current.values()) pointer.canPlaceOrigin = false;
+    }
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
@@ -369,7 +415,7 @@ export default function CampusMap3D({
       drag.current = { x: event.clientX, y: event.clientY };
       pinch.current = null;
       canvas.classList.add("is-dragging");
-      setPreview(null);
+      if (!pickingOrigin) setPreview(null);
       canvas.focus({ preventScroll: true });
     } else {
       drag.current = null;
@@ -379,6 +425,10 @@ export default function CampusMap3D({
   function pointerMove(event) {
     const tracked = pointers.current.get(event.pointerId);
     if (!tracked) return;
+    if (tracked.canPlaceOrigin) {
+      if (Math.hypot(event.clientX - tracked.x, event.clientY - tracked.y) < 6) return;
+      tracked.canPlaceOrigin = false;
+    }
     tracked.x = event.clientX;
     tracked.y = event.clientY;
     if (pointers.current.size > 1) {
@@ -403,7 +453,22 @@ export default function CampusMap3D({
     last.y = event.clientY;
     moveContent(dx, dy);
   }
+  function placeOrigin(x, y) {
+    act((scene) => {
+      scene.cancelMotion?.();
+      onPlaceOrigin(scene.coordinatesAt(x, y));
+    });
+  }
+
   function pointerEnd(event) {
+    const pointer = pointers.current.get(event.pointerId);
+    if (pickingOrigin && event.type === "pointerup" && pointer?.canPlaceOrigin &&
+        Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 6) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      if (x >= 0 && x <= bounds.width && y >= 0 && y <= bounds.height) placeOrigin(x, y);
+    }
     pointers.current.delete(event.pointerId);
     try {
       event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -422,7 +487,10 @@ export default function CampusMap3D({
   function keyDown(event) {
     const key = event.key;
     let handled = true;
-    if (key === "+" || key === "=" || key === "Add") zoom(1.25);
+    if (pickingOrigin && key === "Escape") {
+      setPickingOrigin(false);
+      event.stopPropagation();
+    } else if (key === "+" || key === "=" || key === "Add") zoom(1.25);
     else if (key === "-" || key === "_" || key === "Subtract") zoom(0.8);
     else if (key === "ArrowLeft") moveContent(48, 0, true);
     else if (key === "ArrowRight") moveContent(-48, 0, true);
@@ -446,7 +514,7 @@ export default function CampusMap3D({
   }
 
   return (
-    <div ref={hostRef} className="map-3d">
+    <div ref={hostRef} className="map-3d" data-picking-origin={pickingOrigin}>
       <canvas
         ref={canvasRef}
         className="map-3d-canvas"
@@ -459,7 +527,28 @@ export default function CampusMap3D({
         onPointerCancel={pointerEnd}
         onKeyDown={keyDown}
       />
-      <div className="map-3d-pins" role="group" aria-label="Метки на 3D-карте">
+      {origin && (
+        <div className="map-origin-marker" ref={originMarkerRef} hidden>
+          <span>Я здесь</span><MapPin size={22} aria-hidden="true" />
+        </div>
+      )}
+      <div className="map-tools map-tools-3d map-origin-control">
+        <button
+          type="button"
+          disabled={!ready}
+          aria-label="Я здесь"
+          title="Я здесь"
+          aria-pressed={pickingOrigin}
+          onClick={() => {
+            if (!pickingOrigin) canvasRef.current?.focus({ preventScroll: true });
+            setPickingOrigin(!pickingOrigin);
+          }}
+        >
+          <MapPin size={17} aria-hidden="true" />
+        </button>
+        {pickingOrigin && <p role="status">Нажмите на нужное место на карте.</p>}
+      </div>
+      <div className="map-3d-pins" inert={pickingOrigin} role="group" aria-label="Метки на 3D-карте">
         {pinItems.map((item) => {
           const label = item.alt ? item.place.name : item.point.name;
           return (
@@ -547,8 +636,9 @@ export default function CampusMap3D({
           </strong>
           {popupItem.alt ? (
             <small>
-              ≈ {Math.round(popupItem.place.distance / 10) * 10} м от СГТУ
-              по прямой
+              {popupItem.place.route
+                ? formatRouteDistance(popupItem.place.route)
+                : `≈ ${Math.round(popupItem.place.distance / 10) * 10} м от СГТУ по прямой`}
             </small>
           ) : (
             <VenueStatus point={popupItem.point} demo={demo} />

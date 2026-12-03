@@ -6,11 +6,15 @@
     "entrance": [51.5295659, 45.9801107],
     "coffee": [51.530767, 45.97769],
     "buffet2": [51.5283081, 45.978208],
-    "buffet3": [51.5267103, 45.9782706]
+    "buffet3": [51.5267103, 45.9782706],
+    "rostics": [51.531608, 45.980357],
+    "khlebnitsa": [51.5307719, 45.9840754],
+    "doner": [51.5280864, 45.9833664]
   },
   "nearby": [
     {
       "name": "Донер",
+      "pointId": "doner",
       "coordinates": [51.5280864, 45.9833664],
       "url": "https://www.openstreetmap.org/node/11500401189"
     },
@@ -21,11 +25,13 @@
     },
     {
       "name": "Хлебница",
+      "pointId": "khlebnitsa",
       "coordinates": [51.5307719, 45.9840754],
       "url": "https://www.openstreetmap.org/node/10293172907"
     },
     {
       "name": "Rostic’s",
+      "pointId": "rostics",
       "coordinates": [51.531608, 45.980357],
       "url": "https://www.openstreetmap.org/way/524658521"
     },

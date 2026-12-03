@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   historyFromCsv,
+  csvRows,
   evaluate,
   firstPeak,
   liveRows,
+  menusFromCsv,
   MAX_AGE,
 } from "../src/load.js";
 import {
@@ -25,6 +27,26 @@ const archive = historyFromCsv(
   source("buffet_building_2_transactions"),
   source("buffet_building_3_transactions"),
 );
+
+test("ролл и сэндвич с курицей показываются только в меню Донера", () => {
+  const menus = menusFromCsv(
+    source("cafeteria_transactions"),
+    source("adjacent_cafes_transactions"),
+    source("buffet_building_2_transactions"),
+    source("buffet_building_3_transactions"),
+    source("rostics_transactions"),
+    source("khlebnitsa_transactions"),
+    source("doner_transactions"),
+  );
+  for (const [name, price] of [["Ролл с курицей", 179], ["Сэндвич с курицей", 169]]) {
+    const venues = Object.keys(menus).filter((id) =>
+      menus[id].some((dish) => dish.name.toLowerCase() === name.toLowerCase()),
+    );
+    assert.deepEqual(venues, ["doner"]);
+    assert.equal(menus.doner.find((dish) => dish.name === name).price, price);
+  }
+  assert.ok(menus.rostics.some(({ name }) => name === "Твистер с курицей"));
+});
 
 test("три состояния в архиве и пик для воспроизведения", () => {
   const states = (t) =>
@@ -249,4 +271,64 @@ test("продажи для сравнения со списаниями не в
   assert.equal(drink.sold, 35);
   assert.equal(drink.prepared, null);
   assert.equal(drink.preparedSold, 35);
+});
+
+const syntheticIds = ["rostics", "khlebnitsa", "doner"];
+
+test("три учебных заведения показывают загрузку, выручку и списания", () => {
+  const sales = syntheticIds.map((id) => source(id + "_transactions"));
+  const history = historyFromCsv(source("cafeteria_transactions"), ...sales);
+  const day = "2026-11-20";
+  const sample = evaluate(history, day, 780, true);
+  for (const [index, id] of syntheticIds.entries()) {
+    assert.ok(sample.find((point) => point.id === id).count > 0);
+    const dashboard = dashboardFromCsv(source(id + "_production"), sales[index], id);
+    const stats = dayStats(dashboard, day, "", id);
+    assert.ok(stats.revenue > 0);
+    assert.ok(stats.wasteCost !== null && stats.wasteCost >= 0);
+    assert.ok(dashboard.dates.some((date) => dayStats(dashboard, date, "", id).wasteCost > 0));
+    assert.ok(stats.halfHourly.length > 0);
+  }
+});
+
+test("учебные профили не совпадают и остаются ниже нагрузки столовой", () => {
+  const history = historyFromCsv(source("cafeteria_transactions"),
+    ...syntheticIds.map((id) => source(id + "_transactions")));
+  const seenProfiles = new Set();
+  const dayPeaks = new Map();
+  const observedTimestamps = new Set(csvRows(source("cafeteria_transactions")).slice(1).map((row) => row[1]));
+  const peak = (times) => Math.max(...times.map((minute) =>
+    times.filter((time) => minute - 15 < time && time <= minute).length));
+  for (const id of syntheticIds) {
+    const timestamps = new Set(csvRows(source(id + "_transactions")).slice(1).map((row) => row[1]));
+    for (const stamp of timestamps) {
+      assert.ok(!observedTimestamps.has(stamp), stamp);
+      observedTimestamps.add(stamp);
+    }
+  }
+  for (const [id, ...rest] of syntheticIds.map((id) => [id, ...csvRows(source(id + "_load_15min")).slice(1)])) {
+    const daily = new Map();
+    for (const [start, , , count] of rest) {
+      const day = start.slice(0, 10);
+      const minute = Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16));
+      const times = history.days[day][id];
+      const checkCount = times.filter((time) => time >= minute && time < minute + 15).length;
+      assert.equal(Number(count), checkCount);
+      if (!daily.has(day)) daily.set(day, []);
+      daily.get(day).push(checkCount);
+    }
+    assert.equal(daily.size, 15);
+    for (const [day, profile] of daily) {
+      assert.ok(history.days[day][id].length < history.days[day].canteen.length);
+      const signature = profile.join(",");
+      assert.ok(!seenProfiles.has(signature));
+      seenProfiles.add(signature);
+      const maximum = peak(history.days[day][id]);
+      assert.ok(maximum < peak(history.days[day].canteen));
+      if (!dayPeaks.has(day)) dayPeaks.set(day, new Set());
+      assert.ok(!dayPeaks.get(day).has(maximum));
+      dayPeaks.get(day).add(maximum);
+    }
+  }
+  assert.equal(seenProfiles.size, 45);
 });

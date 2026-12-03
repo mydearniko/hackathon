@@ -180,6 +180,11 @@ const DASHBOARD_SOURCES = [
     transactions: "buffet_building_3_transactions.csv",
     production: "buffet_building_3_production.csv",
   },
+  ...POINTS.filter(({ synthetic }) => synthetic).map(({ id }) => ({
+    pointId: id,
+    transactions: id + "_transactions.csv",
+    production: id + "_production.csv",
+  })),
 ];
 
 export async function fetchDashboard(signal) {

@@ -228,12 +228,51 @@
   min-width: 0;
   text-align: center;
 }
-.admin-revenue-chart {
+.admin-revenue-scroll {
+  display: flex;
   flex: 1;
+  overflow-x: auto;
+  padding-top: 8px;
+}
+.admin-revenue-plot {
+  display: grid;
+  flex: 1;
+  grid-template-columns: max-content minmax(calc(var(--revenue-columns) * 50px - 8px), 1fr);
+  grid-template-rows: minmax(164px, 1fr) 23px;
+  column-gap: 10px;
+}
+.admin-revenue-axis {
+  position: relative;
+  grid-area: 1 / 1;
+  display: grid;
+  color: #58665c;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-revenue-axis span {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  transform: translateY(50%);
+}
+.admin-revenue-grid {
+  grid-area: 1 / 2;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(to top, var(--line) 1px, transparent 1px)
+    0 0 / 100% calc(100% / var(--intervals));
+  pointer-events: none;
+}
+.admin-revenue-chart {
+  grid-area: 1 / 2 / 3;
+  gap: 0;
+  overflow: visible;
+  z-index: 1;
 }
 .admin-revenue-chart li {
   display: grid;
-  grid-template-rows: minmax(164px, 1fr) auto;
+  grid-template-rows: minmax(164px, 1fr) 23px;
   flex: 1 0 42px;
 }
 .admin-bar-track {
@@ -493,4 +532,57 @@
     align-items: baseline;
     padding-block: 10px;
   }
+}
+
+.admin-revenue-chart li:focus-visible {
+  outline: 2px solid #347a5d;
+  outline-offset: -2px;
+}
+.admin-revenue-chart .admin-bar-track,
+.admin-revenue-grid {
+  position: relative;
+}
+.admin-revenue-crosshair {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed #538570;
+}
+.admin-revenue-marker {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, 50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #275b45;
+  box-shadow: 0 0 0 1px #275b45;
+  pointer-events: none;
+}
+.admin-revenue-tooltip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #203d2f;
+  color: white;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-revenue-tooltip[data-below="true"] {
+  top: 12px;
+  bottom: auto;
+}
+.admin-revenue-chart li:nth-child(-n+2) .admin-revenue-tooltip {
+  left: 0;
+  transform: none;
+}
+.admin-revenue-chart li:nth-last-child(-n+2):nth-child(n+3) .admin-revenue-tooltip {
+  right: 0;
+  left: auto;
+  transform: none;
 }

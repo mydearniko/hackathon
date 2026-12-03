@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   STATUS,
+  POINTS,
   START,
   END,
   STEP,
@@ -28,7 +29,9 @@ import {
   firstPeak,
 } from "./load.js";
 import { log, installLogging } from "./logger.js";
-import { CampusMap } from "./map.jsx";
+import { CampusMap, walkingRoutes } from "./map.jsx";
+import { formatRouteDistance } from "./sort.js";
+import { Places } from "./Places.jsx";
 import { VenueStatus } from "./venue-status.jsx";
 import { VenueIcon } from "./venue-icon.jsx";
 import { BRAND_TAGLINE, BrandName, RoleButton } from "./brand.jsx";
@@ -36,6 +39,7 @@ import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
+
 
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
@@ -58,13 +62,15 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, mode, onClose }) {
+function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
   const [menus, setMenus] = useState(null);
   const [error, setError] = useState(false);
   const panelRef = useRef(null);
   const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
   useLayoutEffect(() => {
-    if (mode === "keyboard") panelRef.current?.focus({ preventScroll: true });
+    if (mode === "list") panelRef.current?.scrollIntoView({ block: "nearest" });
+    if (mode === "keyboard" || mode === "list")
+      panelRef.current?.focus({ preventScroll: true });
   }, [mode, selection?.id]);
   useEffect(() => {
     const controller = new AbortController();
@@ -99,7 +105,7 @@ function VenueMenu({ selection, mode, onClose }) {
             {place
               ? "Альтернатива"
               : selection
-                ? `СГТУ · ${selection.type}`
+                ? (selection.synthetic ? "Тестовые данные · " : "СГТУ · ") + selection.type
                 : "СГТУ"}
           </p>
           <h3 id="venue-menu-title">{selection?.name ?? "О заведении"}</h3>
@@ -115,6 +121,18 @@ function VenueMenu({ selection, mode, onClose }) {
           </button>
         )}
       </header>
+      {selection && (
+        <p className="venue-walking-distance">
+          {route
+            ? formatRouteDistance(route)
+            : pickingOrigin
+              ? "Укажите новое место на карте."
+              : "Сначала поставьте метку «Я здесь», затем выберите заведение."}
+          {route?.directionOnly && <small className="venue-route-note">Пунктир показывает только направление к заведению.</small>}
+          {route?.stopsAtBuilding && <small className="venue-route-note">До внешней границы здания. Положение входа в данных карты не указано.</small>}
+          {route?.approximate && <small className="venue-route-note">Примерный путь. Переходы на нём могут быть не размечены.</small>}
+        </p>
+      )}
       {!selection ? (
         <div className="venue-menu-empty">
           <MousePointer2 size={19} aria-hidden="true" />
@@ -122,7 +140,7 @@ function VenueMenu({ selection, mode, onClose }) {
         </div>
       ) : place ? (
         <section className="venue-menu-card" aria-label="Сведения о заведении">
-          {pinned && (
+          {pinned && !route && (
             <p>≈ {Math.round(place.distance / 10) * 10} м от СГТУ по прямой</p>
           )}
           <p>Для этой точки нет данных о загрузке и меню.</p>
@@ -161,7 +179,7 @@ function VenueMenu({ selection, mode, onClose }) {
           <section className="venue-menu-card" aria-labelledby="venue-dishes-title">
             <div className="venue-menu-subhead">
               <h4 id="venue-dishes-title">Меню</h4>
-              <span>Из архива</span>
+              <span>{selection.id === "doner" ? "Тестовое" : "Из архива"}</span>
             </div>
             {dishes?.length ? (
               <ul className="venue-dishes">
@@ -435,6 +453,8 @@ function App({ onExit }) {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [origin, setOrigin] = useState(null);
+  const [pickingOrigin, setPickingOrigin] = useState(false);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
   const ready = Boolean(history && day);
@@ -529,6 +549,7 @@ function App({ onExit }) {
     setDay(value);
   }
   function dismissPreview() {
+    if (preview?.mode === "list") preview.trigger.focus();
     if (preview?.mode === "keyboard")
       preview.trigger.focus({ preventScroll: true });
     setPreview(null);
@@ -537,6 +558,7 @@ function App({ onExit }) {
     () => evaluate(history, day, minute, true),
     [history, day, minute],
   );
+  const routes = useMemo(() => walkingRoutes(origin), [origin]);
   const detailed =
     preview && preview.mode !== "hover" && preview.mode !== "focus";
   const selection = !detailed
@@ -544,6 +566,12 @@ function App({ onExit }) {
     : preview.place
       ? { id: preview.id, name: preview.place.name, place: preview.place }
       : rows.find((row) => row.id === preview.id);
+  const route = !pickingOrigin && selection ? routes[selection.id] : undefined;
+  function placeOrigin(coordinates) {
+    setOrigin(coordinates);
+    setPreview(null);
+    setPickingOrigin(false);
+  }
   return (
     <main className="wrap" id="overview">
       <header className="hero">
@@ -599,15 +627,31 @@ function App({ onExit }) {
               demo
               preview={preview}
               setPreview={setPreview}
+              origin={origin}
+              onPlaceOrigin={placeOrigin}
+              pickingOrigin={pickingOrigin}
+              setPickingOrigin={setPickingOrigin}
+              routes={routes}
+              route={route}
             />
           </div>
           <VenueMenu
             selection={selection}
             mode={preview?.mode}
             onClose={dismissPreview}
+            route={route}
+            origin={origin}
+            pickingOrigin={pickingOrigin}
           />
         </div>
       </section>
+      <Places
+        rows={rows}
+        selectedId={selection?.id}
+        routes={routes}
+        origin={origin}
+        onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
+      />
       <DemoPanel
         open={demoMode}
         onToggle={toggleDemo}
@@ -630,8 +674,8 @@ function App({ onExit }) {
 function routeFromHash() {
   const route = window.location.hash.replace(/^#\/?/, "");
   if (route === "student") return { role: "student" };
-  const admin = /^admin\/(canteen|entrance|coffee|buffet2|buffet3)$/.exec(route);
-  if (admin) return { role: "admin", point: admin[1] };
+  const admin = /^admin\/([^/]+)$/.exec(route);
+  if (admin && POINTS.some(({ id }) => id === admin[1])) return { role: "admin", point: admin[1] };
   return null;
 }
 

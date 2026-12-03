@@ -75,8 +75,28 @@ function DayMetrics({ stats }) {
   );
 }
 
+function revenueScale(peak) {
+  // Choose the closest rounded ceiling with four to six equally spaced intervals.
+  const factors = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  let scale = { intervals: 4, step: 1, max: Infinity };
+  for (const intervals of [4, 5, 6]) {
+    const target = Math.max(1, peak / intervals);
+    const magnitude = 10 ** Math.floor(Math.log10(target));
+    const step = factors.map((factor) => factor * magnitude)
+      .find((candidate) => candidate * intervals >= peak);
+    const max = step * intervals;
+    if (max < scale.max) scale = { intervals, step, max };
+  }
+  return scale;
+}
+
 function RevenuePanel({ stats }) {
-  const max = Math.max(1, ...stats.halfHourly.map(({ revenue }) => revenue));
+  const [hovered, setHovered] = useState(null);
+  const [focused, setFocused] = useState(null);
+  const active = hovered ?? focused;
+  const activeRow = stats.halfHourly.find(({ halfHour }) => halfHour === active);
+  const peak = Math.max(0, ...stats.halfHourly.map(({ revenue }) => revenue));
+  const { intervals, step, max } = revenueScale(peak);
   return (
     <section className="admin-card admin-revenue" aria-labelledby="revenue-title">
       <div className="admin-card-head">
@@ -90,21 +110,56 @@ function RevenuePanel({ stats }) {
           {stats.revenue === null ? "За выбранный день нет данных о продажах." : "За выбранный день продаж не было."}
         </p>
       ) : (
-        <ul className="admin-bar-chart admin-revenue-chart" aria-label="Выручка за каждые 30 минут">
-          {stats.halfHourly.map(({ halfHour, revenue }) => {
-            const hour = String(Math.floor(halfHour / 2)).padStart(2, "0");
-            const label = hour + (halfHour % 2 === 0 ? ":00" : ":30");
-            const values = `${label} · ${money.format(revenue)}`;
-            return (
-              <li key={halfHour} aria-label={values} title={values}>
-                <div className="admin-bar-track" aria-hidden="true">
-                  <span className="admin-bar admin-sold" style={{ height: (revenue / max) * 100 + "%" }} />
-                </div>
-                <span className="admin-hour-label" aria-hidden="true">{label}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="admin-revenue-scroll">
+          <div className="admin-revenue-plot" style={{ "--revenue-columns": stats.halfHourly.length }}>
+            <div className="admin-revenue-axis" aria-hidden="true">
+              {Array.from({ length: intervals + 1 }, (_, index) => (
+                <span key={index} style={{ bottom: (index / intervals) * 100 + "%" }}>
+                  {money.format(step * index)}
+                </span>
+              ))}
+            </div>
+            <ul
+              className="admin-bar-chart admin-revenue-chart"
+              aria-label="Выручка за каждые 30 минут"
+              onPointerLeave={() => setHovered(null)}
+            >
+              {stats.halfHourly.map(({ halfHour, revenue }) => {
+                const hour = String(Math.floor(halfHour / 2)).padStart(2, "0");
+                const label = hour + (halfHour % 2 === 0 ? ":00" : ":30");
+                const values = `${label} · ${money.format(revenue)}`;
+                const height = revenue / max * 100 + "%";
+                return (
+                  <li
+                    key={halfHour}
+                    tabIndex={0}
+                    aria-label={values}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== "touch") setHovered(halfHour);
+                    }}
+                    onFocus={() => setFocused(halfHour)}
+                    onBlur={() => setFocused(null)}
+                  >
+                    <div className="admin-bar-track" aria-hidden="true">
+                      <span className="admin-bar admin-sold" style={{ height }} />
+                      {active === halfHour && (
+                        <span className="admin-revenue-marker" style={{ bottom: height }}>
+                          <span className="admin-revenue-tooltip" data-below={revenue / max > 0.72}>
+                            {values}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="admin-hour-label" aria-hidden="true">{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="admin-revenue-grid" aria-hidden="true" style={{ "--intervals": intervals }}>
+              {activeRow && <span className="admin-revenue-crosshair" style={{ bottom: activeRow.revenue / max * 100 + "%" }} />}
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -291,7 +346,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
         <div className="admin-title-row">
           <div>
             <h1>{point.name}</h1>
-            <p className="admin-subtitle">{point.type} · данные учебного архива</p>
+            <p className="admin-subtitle">{point.type} · {point.synthetic ? "тестовые данные" : "данные учебного архива"}</p>
           </div>
           <div className="admin-filters">
             <label className="admin-filter admin-filter-point">
@@ -360,7 +415,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
             <FinancialSummary revenue={stats.revenue} wasteCost={stats.wasteCost} />
             <DayMetrics stats={stats} />
             <div className="admin-charts">
-              <RevenuePanel stats={stats} />
+              <RevenuePanel key={JSON.stringify([pointId, date, dish])} stats={stats} />
               <DemandSummary stats={stats} />
               <DishPortionsPanel stats={stats} />
               <PortionsPanel sold={stats.preparedSold ?? stats.sold} discarded={stats.discarded} />

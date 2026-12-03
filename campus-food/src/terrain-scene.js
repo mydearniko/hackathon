@@ -1,6 +1,7 @@
 import campusData from "./data/campus-map.json";
 import elevationData from "./data/elevation.json";
 import geography from "./data/geography.json";
+import { sampleElevation } from "./elevation.js";
 
 const DEG = Math.PI / 180;
 const ORIGIN_LAT = geography.center[0];
@@ -192,34 +193,6 @@ function normalizeElevation(source) {
     max,
     valid: true,
   };
-}
-
-function sampleElevation(elev, lat, lng) {
-  const fr = clamp(
-    ((elev.north - lat) / (elev.north - elev.south)) * (elev.rows - 1),
-    0,
-    elev.rows - 1,
-  );
-  const fc = clamp(
-    ((lng - elev.west) / (elev.east - elev.west)) * (elev.cols - 1),
-    0,
-    elev.cols - 1,
-  );
-  const r0 = Math.min(elev.rows - 1, Math.floor(fr));
-  const c0 = Math.min(elev.cols - 1, Math.floor(fc));
-  const r1 = Math.min(elev.rows - 1, r0 + 1);
-  const c1 = Math.min(elev.cols - 1, c0 + 1);
-  const tr = fr - r0;
-  const tc = fc - c0;
-  const at = (r, c) => {
-    const v = Number(elev.meters[r * elev.cols + c]);
-    return Number.isFinite(v) ? v : 0;
-  };
-  return lerp(
-    lerp(at(r0, c0), at(r0, c1), tc),
-    lerp(at(r1, c0), at(r1, c1), tc),
-    tr,
-  );
 }
 
 function elevationAtWorld(elev, x, y) {
@@ -1001,6 +974,28 @@ export function createCampusScene(canvas) {
     return projectWorld(p.x, p.y, sampleElevation(data.elev, ll[0], ll[1]));
   }
 
+  function coordinatesAt(screenX, screenY) {
+    const u = (screenX - view.width / 2) / view.scale;
+    const projectedY = (view.height / 2 - screenY) / view.scale;
+    const cosYaw = Math.cos(view.yaw);
+    const sinYaw = Math.sin(view.yaw);
+    let low = data.elev.min;
+    let high = data.elev.max;
+    let coordinates;
+    // Find where the screen ray meets the sampled terrain surface.
+    for (let iteration = 0; iteration < 22; iteration++) {
+      const z = (low + high) / 2;
+      const v = (projectedY - (z - view.z0) * COS_PITCH) / SIN_PITCH;
+      coordinates = worldToLatLng(
+        view.cx + u * cosYaw + v * sinYaw,
+        view.cy - u * sinYaw + v * cosYaw,
+      );
+      if (z < sampleElevation(data.elev, coordinates.lat, coordinates.lng)) low = z;
+      else high = z;
+    }
+    return [coordinates.lat, coordinates.lng];
+  }
+
   function resize(width, height) {
     const w = Number.isFinite(width) && width > 0 ? width : 1;
     const h = Number.isFinite(height) && height > 0 ? height : 1;
@@ -1369,7 +1364,7 @@ export function createCampusScene(canvas) {
     orderYaw = view.yaw;
   }
 
-  function drawBuildings() {
+  function drawBuildings(footprintsOnly) {
     ensureBuildingOrder();
     const cosY = Math.cos(view.yaw);
     const sinY = Math.sin(view.yaw);
@@ -1379,7 +1374,7 @@ export function createCampusScene(canvas) {
     const w = view.width;
     const h = view.height;
     const margin = 70;
-    const drawWalls = S >= 0.7;
+    const drawWalls = !footprintsOnly && S >= 0.7;
 
     for (const building of buildingOrder) {
       const ring = building.ring;
@@ -1396,9 +1391,9 @@ export function createCampusScene(canvas) {
         const u = dx * cosY - dy * sinY;
         const v = dx * sinY + dy * cosY;
         const x = ox + u * S;
-        const yb =
-          oy - (v * SIN_PITCH + (building.ground[i] - 0.55 - view.z0) * COS_PITCH) * S;
-        const yr = roofY - v * SIN_PITCH * S;
+        const groundZ = building.ground[i] - (footprintsOnly ? 0 : 0.55);
+        const yb = oy - (v * SIN_PITCH + (groundZ - view.z0) * COS_PITCH) * S;
+        const yr = footprintsOnly ? yb : roofY - v * SIN_PITCH * S;
         bx[i] = x;
         by[i] = yb;
         bz[i] = yr;
@@ -1413,7 +1408,7 @@ export function createCampusScene(canvas) {
         continue;
       }
 
-      if (S >= 0.55 && building.height > 3) {
+      if (!footprintsOnly && S >= 0.55 && building.height > 3) {
         const sx = Math.min(18, 7 * S);
         const sy = Math.min(12, 4.5 * S);
         ctx.beginPath();
@@ -1629,7 +1624,45 @@ export function createCampusScene(canvas) {
     }
   }
 
-  function render() {
+  function drawWalkingRoute({ segments, directionOnly }) {
+    function trace(parts) {
+      ctx.beginPath();
+      let previousEnd;
+      for (const { from, to } of parts) {
+        if (previousEnd !== from) {
+          const start = projectCoordinates(from);
+          ctx.moveTo(start.x, start.y);
+        }
+        const steps = Math.max(1, Math.ceil(Math.hypot(
+          (to[0] - from[0]) * M_PER_LAT, (to[1] - from[1]) * M_PER_LNG,
+        ) / 8));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const point = projectCoordinates([lerp(from[0], to[0], t), lerp(from[1], to[1], t)]);
+          ctx.lineTo(point.x, point.y);
+        }
+        previousEnd = to;
+      }
+    }
+
+    ctx.save();
+    trace(segments);
+    if (directionOnly) {
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "#784b2e";
+      ctx.lineWidth = 3;
+    } else {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.strokeStyle = "#245c9e";
+      ctx.lineWidth = 4;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(route) {
     if (!view.width || !view.height) return;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.globalAlpha = 1;
@@ -1643,7 +1676,8 @@ export function createCampusScene(canvas) {
     drawTerrain();
     drawAreas();
     drawRoads();
-    drawBuildings();
+    if (route) drawWalkingRoute(route);
+    drawBuildings(Boolean(route?.segments.length && !route.directionOnly));
     drawHaze();
     drawLabels();
   }
@@ -1669,6 +1703,7 @@ export function createCampusScene(canvas) {
     cancelMotion,
     setReducedMotion,
     project: projectCoordinates,
+    coordinatesAt,
     render,
     destroy,
   };

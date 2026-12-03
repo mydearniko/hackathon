@@ -1,36 +1,56 @@
 import React, { useCallback, useMemo, useState } from "react";
+import campusData from "./data/campus-map.json";
+import { buildWalkingNetwork, distanceTo, measureWalkingRoute, routesFrom } from "./routes.js";
+import { buildApproximateWalkingMap } from "./walking-fallback.js";
 import geography from "./data/geography.json";
+import elevation from "./data/elevation.json";
+import { sampleElevation } from "./elevation.js";
 import CampusMap3D from "./map-3d.jsx";
 import "./map-3d.css";
 
 export const geo = geography;
 
-const EARTH_RADIUS = 6371000;
-const RAD = Math.PI / 180;
+const walkingNetwork = buildWalkingNetwork(campusData.features);
+const alternativePlaces = geo.nearby
+  .map((place) => ({ ...place, distance: distanceTo(geo.center, place.coordinates) }))
+  .sort((a, b) => a.distance - b.distance)
+  .slice(0, 3)
+  .filter((place) => !place.pointId);
 
-function distanceTo(a, b) {
-  const dLat = (b[0] - a[0]) * RAD;
-  const dLng = (b[1] - a[1]) * RAD;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h));
+const destinations = {
+  ...geo.points,
+  ...Object.fromEntries(alternativePlaces.map((place) => ["alt:" + place.name, place.coordinates])),
+};
+let approximateRoute;
+const measure = (route) => measureWalkingRoute(route, ([lat, lng]) =>
+  sampleElevation(elevation, lat, lng));
+
+export function walkingRoutes(origin) {
+  if (!origin) return {};
+  const mapped = routesFrom(walkingNetwork, origin, destinations);
+  approximateRoute ??= buildApproximateWalkingMap(campusData.features, geo.center);
+  return Object.fromEntries(Object.entries(destinations).map(([id, destination]) => {
+    const route = approximateRoute.shortest(origin, destination, mapped[id], measure);
+    if (route) return [id, route];
+    const distance = distanceTo(origin, destination);
+    return [id, { directionOnly: true, distance, segments: [{ from: origin, to: destination }] }];
+  }));
 }
 
-export function nearbyPlaces() {
-  return geo.nearby
-    .map((p) => ({ ...p, distance: distanceTo(geo.center, p.coordinates) }))
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, 3);
-}
-
-export function CampusMap({ rows, demo, preview, setPreview }) {
+export function CampusMap({
+  rows, demo, preview, setPreview, origin, onPlaceOrigin,
+  pickingOrigin, setPickingOrigin, routes, route,
+}) {
   const [unavailable, setUnavailable] = useState(false);
   const fail = useCallback(() => {
     setUnavailable(true);
     setPreview(null);
-  }, [setPreview]);
-  const altPlaces = useMemo(() => nearbyPlaces(), []);
+    setPickingOrigin(false);
+  }, [setPreview, setPickingOrigin]);
+  const altPlaces = useMemo(() => alternativePlaces.map((place) => ({
+    ...place,
+    route: routes["alt:" + place.name],
+  })), [routes]);
   const load =
     rows.length > 0
       ? rows.reduce(
@@ -61,9 +81,14 @@ export function CampusMap({ rows, demo, preview, setPreview }) {
           preview={preview}
           setPreview={setPreview}
           onFail={fail}
+          origin={origin}
+          onPlaceOrigin={onPlaceOrigin}
+          pickingOrigin={pickingOrigin}
+          setPickingOrigin={setPickingOrigin}
+          route={route}
         />
       )}
-      <span className="map-mode-badge">OSM 3D</span>
+      <span className="map-mode-badge">{route?.segments.length && !route.directionOnly ? "План маршрута" : "OSM 3D"}</span>
       <div className="map-foot">
         <div className="map-sources">
           <a
