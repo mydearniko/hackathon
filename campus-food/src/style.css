@@ -177,6 +177,27 @@ button:disabled {
   border-radius: 16px;
   box-shadow: 0 2px 3px #223a2804;
 }
+.fatal {
+  margin: 40px auto;
+  max-width: 560px;
+  padding: 24px;
+}
+.fatal h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.fatal p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.fatal button {
+  border: 1px solid var(--forest);
+  border-radius: 9px;
+  padding: 8px 14px;
+  background: var(--forest);
+  color: #fff;
+  font-weight: 650;
+}
 .map-panel {
   display: flex;
   flex-direction: column;
@@ -247,6 +268,23 @@ h2 {
   align-items: center;
   gap: 9px;
   z-index: 2;
+}
+.map-alternatives {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #d5dccf;
+  border-radius: 7px;
+  background: #fffffff0;
+  box-shadow: 0 2px 5px #273c3016;
+  color: #2e3c31;
+  font-size: 12px;
+  font-weight: 650;
 }
 .map-tools > div {
   display: grid;
@@ -321,6 +359,11 @@ h2 {
   --status: var(--gray);
   --tint: var(--gray-tint);
   --text: #515d55;
+}
+.alt {
+  --status: #3d7f8c;
+  --tint: #e3eff1;
+  --text: #2c5e68;
 }
 .demo-panel,
 .live-panel {
@@ -1165,6 +1208,11 @@ dialog p:last-child {
 }
 .venue-popup .badge {
   font-size: 12px;
+}
+.venue-popup a {
+  color: var(--forest);
+  font-size: 12px;
+  text-underline-offset: 3px;
 }
 .street-label,
 .land-label {

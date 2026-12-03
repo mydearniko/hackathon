@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { LocateFixed, Plus, Minus } from "lucide-react";
+import { LocateFixed, Plus, Minus, Store } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import geography from "./data/geography.json";
@@ -43,6 +43,43 @@ function markerIcon(p) {
     popupAnchor: [0, -38],
   });
 }
+function alternativeIcon(p) {
+  const root = document.createElement("div");
+  root.className = "pin-content alt pin-alt";
+  const symbol = document.createElement("div");
+  symbol.className = "pin-symbol";
+  symbol.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>';
+  const label = document.createElement("span");
+  label.className = "pin-label";
+  label.textContent = p.name;
+  root.append(symbol, label);
+  return L.divIcon({
+    className: "venue-marker",
+    html: root,
+    iconSize: [34, 40],
+    iconAnchor: [17, 39],
+    popupAnchor: [0, -38],
+  });
+}
+function alternativePopup(p) {
+  const box = document.createElement("div");
+  box.className = "venue-popup";
+  const name = document.createElement("strong");
+  name.textContent = p.name;
+  const kind = document.createElement("small");
+  kind.textContent = "Альтернатива рядом с кампусом";
+  const distance = document.createElement("small");
+  distance.textContent =
+    "≈ " + Math.round(p.distance / 10) * 10 + " м от кампуса по прямой";
+  const link = document.createElement("a");
+  link.href = p.url;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  link.textContent = "Открыть на карте";
+  box.append(name, kind, distance, link);
+  return box;
+}
 function popup(p, demo) {
   const box = document.createElement("div");
   box.className = "venue-popup";
@@ -68,7 +105,10 @@ export function CampusMap({ rows, focus, demo }) {
   const node = useRef(null),
     mapRef = useRef(null),
     markers = useRef({}),
+    alternativesRef = useRef([]),
     last = useRef({});
+  const alternatives =
+    rows.length > 0 && rows.every((p) => p.status === "high");
   useEffect(() => {
     const map = L.map(node.current, {
       zoomControl: false,
@@ -93,12 +133,34 @@ export function CampusMap({ rows, focus, demo }) {
       resize.disconnect();
       map.remove();
       markers.current = {};
+      alternativesRef.current = [];
       last.current = {};
       mapRef.current = null;
     };
   }, []);
   useEffect(() => {
     const map = mapRef.current;
+    if (alternatives) {
+      if (!alternativesRef.current.length) {
+        alternativesRef.current = nearbyPlaces().map((p) =>
+          L.marker(p.coordinates, {
+            icon: alternativeIcon(p),
+            alt: p.name,
+            title: p.name,
+            riseOnHover: true,
+          }).bindPopup(alternativePopup(p), {
+            closeButton: true,
+            autoPanPadding: [18, 15],
+            maxWidth: 215,
+          }),
+        );
+      }
+      for (const m of alternativesRef.current)
+        if (!map.hasLayer(m)) m.addTo(map);
+    } else {
+      for (const m of alternativesRef.current)
+        if (map.hasLayer(m)) map.removeLayer(m);
+    }
     for (const p of rows) {
       const key = [p.status, p.updated, p.lastReceipt].join("|");
       if (last.current[p.id] === key) continue;
@@ -122,14 +184,27 @@ export function CampusMap({ rows, focus, demo }) {
         m.setPopupContent(popup(p, demo));
       }
       const el = m.getElement();
-      el.setAttribute("aria-label", p.name + ", " + STATUS[p.status]);
+      if (el) el.setAttribute("aria-label", p.name + ", " + STATUS[p.status]);
       last.current[p.id] = key;
+    }
+    for (const p of rows) {
+      const m = markers.current[p.id];
+      if (!m) continue;
+      if (alternatives) {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      } else if (!map.hasLayer(m)) {
+        m.addTo(map);
+        m.getElement()?.setAttribute(
+          "aria-label",
+          p.name + ", " + STATUS[p.status],
+        );
+      }
     }
   }, [rows, demo]);
   useEffect(() => {
     if (!focus) return;
     const m = markers.current[focus.id];
-    if (m) {
+    if (m && mapRef.current.hasLayer(m)) {
       mapRef.current.panInside(m.getLatLng(), {
         padding: [65, 60],
         animate: false,
@@ -142,8 +217,18 @@ export function CampusMap({ rows, focus, demo }) {
       <div
         ref={node}
         className="map-canvas"
-        aria-label="Интерактивная карта кампуса СГТУ"
+        aria-label={
+          alternatives
+            ? "Интерактивная карта кампуса СГТУ: показаны альтернативы рядом"
+            : "Интерактивная карта кампуса СГТУ"
+        }
       />
+      {alternatives && (
+        <span className="map-alternatives">
+          <Store size={13} />
+          Показаны альтернативы рядом
+        </span>
+      )}
       <div className="map-tools">
         <div>
           <button
