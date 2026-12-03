@@ -42,15 +42,6 @@ const medianClock = (values) => {
       : Math.round((sorted[mid - 1] + sorted[mid]) / 2),
   );
 };
-const plural = (n, one, few, many) => {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
-};
-const checks = (n) => plural(n, "чек", "чека", "чеков");
-const transfers = (n) => plural(n, "перевод", "перевода", "переводов");
 
 function Heatmap({ name, matrix, max, hours }) {
   const peak = Math.max(...matrix.flat().filter((v) => v != null), 0);
@@ -242,11 +233,6 @@ function PrepPlan({ prep, point }) {
 
 function Rules({ report, fromCanteen, prep, prepPoint }) {
   const point = report.point;
-  const actions = point.rules.filter((r) => r.window);
-  const main = [...actions].sort(
-    (a, b) => b.transfers - a.transfers || b.revenue - a.revenue,
-  )[0];
-  const hasDishes = point.dishes.length > 0;
   return (
     <>
       <div className="report-hero">
@@ -254,105 +240,11 @@ function Rules({ report, fromCanteen, prep, prepPoint }) {
         <p>
           {fromCanteen ? report.canteen.name + " → " : ""}
           {point.name}. Приготовление — по последним двум неделям.
-          Перенаправление в кафе — вторичный сценарий.
         </p>
       </div>
 
       <PrepPlan prep={prep} point={prepPoint} />
 
-      {hasDishes ? (
-        <details className="report-details report-redirect">
-          <summary>Перенаправление в кафе — вторичный сценарий</summary>
-          <div className="report-redirect-body">
-            <p className="report-note">
-              Зачем: если в пик столовой у кафе есть свободный запас, часть
-              студентов можно перевести туда, а кафе — продвигать
-              блюдо-заместитель. В этом архиве кафе в пик уже загружено,
-              поэтому правило срабатывает редко. Основной рычаг —
-              приготовление выше.
-            </p>
-            {main ? (
-              <section className="report-action">
-                <span className="report-action-kicker">Перенаправление</span>
-                <h2>
-                  {main.weekday}, {main.window}
-                </h2>
-                <p>Блюдо-заместитель: «{main.dish}»</p>
-                <div className="report-action-meta">
-                  <span>
-                    <strong>{main.transfers}</strong>{" "}
-                    {transfers(main.transfers)}
-                  </span>
-                  <span>
-                    <strong>{number(main.revenue)} ₽</strong> выручка кафе
-                  </span>
-                </div>
-                <p className="report-note">
-                  Столовая выше нормы, у кафе есть запас. Это рекомендация
-                  кафе, что продвигать: студент увидит блюдо в меню, отдельного
-                  push-уведомления нет. {number(main.revenue)} ₽ — выручка
-                  кафе, а не дополнительная выгода: столовая теряет этот чек.
-                </p>
-              </section>
-            ) : (
-              <section className="report-action is-empty">
-                <span className="report-action-kicker">Перенаправление</span>
-                <h2>На этой неделе перенаправление не требуется</h2>
-                <p>
-                  Ни одно окно не прошло проверку: кафе уже загружено в пик
-                  столовой или столовая не выше порога.
-                </p>
-              </section>
-            )}
-
-            <section className="report-card">
-              <div className="report-card-head">
-                <h2>Неделя</h2>
-                <span>одно окно в день</span>
-              </div>
-              <ul className="report-week">
-                {point.rules.map((r) => (
-                  <li key={r.date} className={r.window ? "has-action" : ""}>
-                    <span className="report-day">
-                      {r.weekday}
-                      <small>{dateLabel(r.date)}</small>
-                    </span>
-                    <span className="report-status">
-                      {r.window ? `${r.window} · ${r.dish}` : "Обычный режим"}
-                    </span>
-                    <span className="report-count">
-                      {r.window
-                        ? `${r.transfers} ${transfers(r.transfers)} · ${number(r.revenue)} ₽`
-                        : "—"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="report-note">
-                Правило срабатывает, только если столовая выше порога, а кафе
-                ниже своего 80-го перцентиля хотя бы на один чек. Иначе
-                перенаправление создало бы очередь в кафе.
-              </p>
-            </section>
-
-            <p className="report-note">
-              Столовая выше {report.canteen.high}{" "}
-              {checks(report.canteen.high)} за 15 минут; кафе ниже{" "}
-              {point.limit} {checks(point.limit)} (80-й перцентиль). Переводим
-              до 20% потока, округляя вниз; выбираем одно окно в день; 1
-              перевод = 1 порция по средней цене. Итог — выручка кафе.
-            </p>
-          </div>
-        </details>
-      ) : (
-        <section className="report-card">
-          <h2>Нет пар блюд</h2>
-          <p>
-            Для этой точки нет таблицы соответствий, поэтому правило замещения
-            не строится. Теплокарты и лаг — во вкладке «Сравнение спроса».
-          </p>
-        </section>
-      )}
     </>
   );
 }
