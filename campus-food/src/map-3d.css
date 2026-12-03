@@ -122,9 +122,13 @@
   outline: 2px solid #2f5d43;
   outline-offset: 2px;
 }
-.map-3d-pin[aria-pressed="true"] .pin-label {
-  border-color: #3c6b4f;
-  color: #224d39;
+.map-3d-pin[aria-expanded="true"] {
+  z-index: 5;
+}
+.map-3d-pin[aria-expanded="true"] .pin-label {
+  border-color: #fff;
+  background: #173a42;
+  color: #fff;
 }
 .map-3d-pin .pin-content {
   --pin-color: var(--status);
@@ -393,4 +397,70 @@
   .map-credit[open] > div {
     animation: none;
   }
+}
+
+.map-3d[data-picking-origin="true"] .map-3d-canvas {
+  cursor: crosshair;
+}
+.map-3d[data-picking-origin="true"] .map-3d-canvas.is-dragging {
+  cursor: grabbing;
+}
+.map-wrap .map-origin-control {
+  right: auto;
+  left: 13px;
+  z-index: 8;
+}
+.map-origin-control > button[aria-pressed="true"] {
+  background-color: #e4ece1;
+  color: #1f3529;
+}
+.map-origin-control p {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 220px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid #d4dacf;
+  border-radius: 9px;
+  background: #fff;
+  color: #35473b;
+  font-size: 13px;
+  box-shadow: 0 2px 5px #273c3016;
+}
+@media (max-width: 620px) {
+  .map-wrap .map-origin-control {
+    left: 7px;
+  }
+}
+.map-origin-marker {
+  position: absolute;
+  pointer-events: none;
+  z-index: 7;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  color: #b42330;
+  filter: drop-shadow(0 1px 2px #173a4270);
+}
+.map-origin-marker[hidden] {
+  display: none;
+}
+.map-origin-marker span {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #b42330;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.map-origin-marker svg {
+  fill: currentColor;
+}
+.map-origin-marker svg circle {
+  fill: #fff;
+  stroke: none;
 }

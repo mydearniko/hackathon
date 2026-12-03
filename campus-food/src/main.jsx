@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import {
   STATUS,
+  POINTS,
   START,
   END,
   STEP,
@@ -32,7 +33,9 @@ import {
   firstPeak,
 } from "./load.js";
 import { log, installLogging } from "./logger.js";
-import { CampusMap } from "./map.jsx";
+import { CampusMap, walkingRoutes } from "./map.jsx";
+import { formatRouteDistance } from "./sort.js";
+import { Places } from "./Places.jsx";
 import { VenueStatus } from "./venue-status.jsx";
 import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
@@ -45,6 +48,9 @@ const icons = {
   coffee: UtensilsCrossed,
   buffet2: Croissant,
   buffet3: Croissant,
+  rostics: UtensilsCrossed,
+  khlebnitsa: Croissant,
+  doner: UtensilsCrossed,
 };
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
@@ -67,13 +73,15 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, mode, onClose }) {
+function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
   const [menus, setMenus] = useState(null);
   const [error, setError] = useState(false);
   const panelRef = useRef(null);
   const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
   useLayoutEffect(() => {
-    if (mode === "keyboard") panelRef.current?.focus({ preventScroll: true });
+    if (mode === "list") panelRef.current?.scrollIntoView({ block: "nearest" });
+    if (mode === "keyboard" || mode === "list")
+      panelRef.current?.focus({ preventScroll: true });
   }, [mode, selection?.id]);
   useEffect(() => {
     const controller = new AbortController();
@@ -109,7 +117,7 @@ function VenueMenu({ selection, mode, onClose }) {
             {place
               ? "Альтернатива"
               : selection
-                ? `СГТУ · ${selection.type}`
+                ? (selection.synthetic ? "Тестовые данные · " : "СГТУ · ") + selection.type
                 : "Кампус СГТУ"}
           </p>
           <h3 id="venue-menu-title">{selection?.name ?? "Карточка точки"}</h3>
@@ -125,19 +133,29 @@ function VenueMenu({ selection, mode, onClose }) {
           </button>
         )}
       </header>
+      {selection && (
+        <p className="venue-walking-distance">
+          {route
+            ? formatRouteDistance(route)
+            : pickingOrigin
+              ? "Укажите новое место на карте."
+              : "Сначала поставьте метку «Я здесь», затем выберите заведение."}
+          {route?.directionOnly && <small className="venue-route-note">Пунктир показывает только направление к заведению.</small>}
+          {route?.stopsAtBuilding && <small className="venue-route-note">До внешней границы здания. Положение входа в данных карты не указано.</small>}
+          {route?.approximate && <small className="venue-route-note">Примерный путь. Переходы на нём могут быть не размечены.</small>}
+        </p>
+      )}
       {!selection ? (
         <div className="venue-menu-empty">
           <MousePointer2 size={19} aria-hidden="true" />
           <p>
-            Наведите на метку для краткой информации. Нажмите на метку, чтобы
-            открыть карточку с меню и подробностями.
+            {origin && !pickingOrigin
+              ? "Выберите точку питания на карте или в списке, чтобы построить маршрут."
+              : "Для маршрута сначала нажмите «Я здесь» и укажите своё место на карте."}
           </p>
         </div>
       ) : place ? (
         <section className="venue-menu-card" aria-label="Сведения о заведении">
-          {pinned && (
-            <p>≈ {Math.round(place.distance / 10) * 10} м от кампуса по прямой</p>
-          )}
           <p>Для этой точки нет данных о загрузке и меню.</p>
           {pinned && (
             <a
@@ -174,7 +192,7 @@ function VenueMenu({ selection, mode, onClose }) {
           <section className="venue-menu-card" aria-labelledby="venue-dishes-title">
             <div className="venue-menu-subhead">
               <h4 id="venue-dishes-title">Меню</h4>
-              <span>Из архива</span>
+              <span>{selection.id === "doner" ? "Тестовое" : "Из архива"}</span>
             </div>
             {dishes?.length ? (
               <ul className="venue-dishes">
@@ -428,6 +446,8 @@ function App({ onExit }) {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [origin, setOrigin] = useState(null);
+  const [pickingOrigin, setPickingOrigin] = useState(false);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
   const demoPosition = useRef(INITIAL_MINUTE);
@@ -521,6 +541,7 @@ function App({ onExit }) {
     setDay(value);
   }
   function dismissPreview() {
+    if (preview?.mode === "list") preview.trigger.focus();
     if (preview?.mode === "keyboard")
       preview.trigger.focus({ preventScroll: true });
     setPreview(null);
@@ -529,6 +550,7 @@ function App({ onExit }) {
     () => evaluate(history, day, minute, true),
     [history, day, minute],
   );
+  const routes = useMemo(() => walkingRoutes(origin), [origin]);
   const detailed =
     preview && preview.mode !== "hover" && preview.mode !== "focus";
   const selection = !detailed
@@ -536,93 +558,120 @@ function App({ onExit }) {
     : preview.place
       ? { id: preview.id, name: preview.place.name, place: preview.place }
       : rows.find((row) => row.id === preview.id);
+  const route = !pickingOrigin && selection ? routes[selection.id] : undefined;
+  function placeOrigin(coordinates) {
+    setOrigin(coordinates);
+    setPreview(null);
+    setPickingOrigin(false);
+  }
   return (
     <>
       <main className="wrap" id="overview">
-        <section className="hero">
-          <div className="hero-copy">
-            <h1>Обед Рядом</h1>
-            <p>Загрузка столовых и буфетов кампуса.</p>
-            <button
-              type="button"
-              className="role-exit"
-              onClick={onExit}
-              aria-label="Сменить роль"
-            >
-              <LogOut size={14} aria-hidden="true" />
-              <span>Сменить роль</span>
-            </button>
-          </div>
-          <div className="hero-demo">
-            <DemoPanel
-              history={history}
-              day={day}
-              minute={minute}
-              setDay={chooseDay}
-              setMinute={chooseMinute}
-              speed={speed}
-              setSpeed={setSpeed}
-              onPlay={play}
-              playing={playing}
-              paused={paused}
-              playhead={playhead}
-              error={error}
-              panelRef={demoPanel}
-              headingRef={demoHeading}
-            />
-          </div>
-          <div className="hero-side">
-            <img
-              src={import.meta.env.BASE_URL + "logo_small.svg"}
-              alt="СГТУ имени Гагарина Ю. А."
-              className="hero-art"
-            />
-          </div>
-        </section>
-        <section
-          className="map-panel panel"
-          aria-label="Карта кампуса"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !preview) return;
-            event.preventDefault();
-            dismissPreview();
-          }}
-        >
-          <div className="map-heading">
-            <div className="section-title">
-              <MapIcon size={21} />
-              <h2>Карта кампуса</h2>
-            </div>
-
-          </div>
-          <div className="map-menu-layout">
-            <div className="map-column">
-              <div
-                className="legend"
-                role="group"
-                aria-label="Условные обозначения"
+        <div className="campus-view">
+          <section className="hero">
+            <div className="hero-copy">
+              <h1>Обед Рядом</h1>
+              <p>Загрузка столовых и буфетов кампуса.</p>
+              <button
+                type="button"
+                className="role-exit"
+                onClick={onExit}
+                aria-label="Сменить роль"
               >
-                {Object.entries(STATUS).map(([key, v]) => (
-                  <span className={key} key={key}>
-                    <i aria-hidden="true" />
-                    {v}
-                  </span>
-                ))}
-              </div>
-              <CampusMap
-                rows={rows}
-                demo
-                preview={preview}
-                setPreview={setPreview}
+                <LogOut size={14} aria-hidden="true" />
+                <span>Сменить роль</span>
+              </button>
+            </div>
+            <div className="hero-demo">
+              <DemoPanel
+                history={history}
+                day={day}
+                minute={minute}
+                setDay={chooseDay}
+                setMinute={chooseMinute}
+                speed={speed}
+                setSpeed={setSpeed}
+                onPlay={play}
+                playing={playing}
+                paused={paused}
+                playhead={playhead}
+                error={error}
+                panelRef={demoPanel}
+                headingRef={demoHeading}
               />
             </div>
-            <VenueMenu
-              selection={selection}
-              mode={preview?.mode}
-              onClose={dismissPreview}
-            />
-          </div>
-        </section>
+            <div className="hero-side">
+              <img
+                src={import.meta.env.BASE_URL + "logo_small.svg"}
+                alt="СГТУ имени Гагарина Ю. А."
+                className="hero-art"
+              />
+            </div>
+          </section>
+          <section
+            className="map-panel panel"
+            aria-label="Карта кампуса"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !preview) return;
+              event.preventDefault();
+              dismissPreview();
+            }}
+          >
+            <div className="map-heading">
+              <div className="section-title">
+                <MapIcon size={21} />
+                <h2>Карта кампуса</h2>
+              </div>
+              <a className="campus-list-link" href="#places-title" onClick={(event) => {
+                event.preventDefault();
+                document.getElementById("places-title")?.focus();
+              }}>Точки питания</a>
+            </div>
+            <div className="map-menu-layout">
+              <div className="map-column">
+                <div
+                  className="legend"
+                  role="group"
+                  aria-label="Условные обозначения"
+                >
+                  {Object.entries(STATUS).map(([key, v]) => (
+                    <span className={key} key={key}>
+                      <i aria-hidden="true" />
+                      {v}
+                    </span>
+                  ))}
+                </div>
+                <CampusMap
+                  rows={rows}
+                  demo
+                  preview={preview}
+                  setPreview={setPreview}
+                  origin={origin}
+                  onPlaceOrigin={placeOrigin}
+                  pickingOrigin={pickingOrigin}
+                  setPickingOrigin={setPickingOrigin}
+                  routes={routes}
+                  route={route}
+                />
+              </div>
+              <VenueMenu
+                selection={selection}
+                route={route}
+                origin={origin}
+                pickingOrigin={pickingOrigin}
+                mode={preview?.mode}
+                onClose={dismissPreview}
+              />
+            </div>
+          </section>
+        </div>
+        <Places
+          rows={rows}
+          selectedId={selection?.id}
+          routes={routes}
+          origin={origin}
+          onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
+        />
       </main>
     </>
   );
@@ -630,8 +679,8 @@ function App({ onExit }) {
 function routeFromHash() {
   const route = window.location.hash.replace(/^#\/?/, "");
   if (route === "student") return { role: "student" };
-  const admin = /^admin\/(canteen|entrance|coffee|buffet2|buffet3)$/.exec(route);
-  if (admin) return { role: "admin", point: admin[1] };
+  const admin = /^admin\/([^/]+)$/.exec(route);
+  if (admin && POINTS.some(({ id }) => id === admin[1])) return { role: "admin", point: admin[1] };
   return null;
 }
 

@@ -79,14 +79,19 @@ button:disabled {
 #overview {
   height: 100vh;
   height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.campus-view {
+  height: 100%;
+  min-height: 490px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
-#overview > .hero {
+.campus-view > .hero {
   flex: none;
 }
-#overview > .map-panel {
+.campus-view > .map-panel {
   flex: 1 1 0;
   min-height: 0;
 }

@@ -1,0 +1,90 @@
+.campus-list-link {
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 650;
+  text-underline-offset: 3px;
+  margin-left: auto;
+}
+.campus-places {
+  margin-block: 14px 20px;
+  padding: 16px;
+}
+.campus-places-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.campus-places-origin {
+  margin: 8px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.campus-sort {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #edf2eb;
+}
+.campus-sort button {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+}
+.campus-sort button[aria-pressed="true"] {
+  background: var(--forest);
+  color: white;
+}
+.campus-places-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(100%, 190px), 1fr);
+  gap: 8px;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
+  margin: 0;
+  padding: 4px 4px 8px;
+  list-style: none;
+}
+.campus-places-list button {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7faf6;
+  text-align: left;
+  font-size: 13px;
+}
+.campus-places-list button:hover,
+.campus-places-list button[aria-expanded="true"] {
+  border-color: #9eb9a8;
+  background: #edf5ef;
+}
+.campus-places-list strong {
+  font-size: 14px;
+}
+
+.venue-walking-distance {
+  margin: 8px 12px 0;
+  color: #245c9e;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.venue-route-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 400;
+}
