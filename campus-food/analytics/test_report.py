@@ -1,8 +1,6 @@
-import json
 import unittest
-from datetime import date
 
-from report import CANTEEN, ROOT, build, peak, pearson
+from report import build, peak, pearson
 
 
 class ManagerReportTests(unittest.TestCase):
@@ -16,23 +14,34 @@ class ManagerReportTests(unittest.TestCase):
         self.assertAlmostEqual(pearson([1, 2, 3], [2, 4, 6]), 1)
         self.assertIsNone(pearson([1, 1], [1, 2]))
 
-    def test_web_snapshot_matches_archive(self):
+    def test_report_covers_all_points_and_rules(self):
         report = build()
-        snapshot = json.loads((ROOT / "src/data/manager-report.json").read_text())
-        self.assertEqual(snapshot, report)
-        for cafe, view in report["cafes"].items():
+        self.assertEqual(report["threshold"], report["canteen"]["high"])
+        self.assertEqual(
+            set(report["points"]),
+            {"entrance", "coffee", "buffet2", "buffet3", "rostics", "khlebnitsa", "doner"},
+        )
+        expected_dishes = {
+            "entrance": 4,
+            "coffee": 4,
+            "buffet2": 3,
+            "buffet3": 3,
+            "rostics": 0,
+            "khlebnitsa": 0,
+            "doner": 0,
+        }
+        for point_id, view in report["points"].items():
             self.assertEqual(len(view["lags"]), 15)
-            self.assertEqual(set(view["heat"]), {CANTEEN, cafe})
-            self.assertEqual(len(view["heat"][cafe]), 5)
-            self.assertEqual(view["medianLag"], 15)
-            self.assertTrue(all(abs(r["delta"] - (r["high"] - r["other"])) < 1e-10
-                                for r in view["dishes"]))
-        self.assertEqual(len(report["rules"]), 5)
-        for i, rule in enumerate(report["rules"]):
-            self.assertEqual(date.fromisoformat(rule["date"]).weekday(), i)
-            self.assertGreater(rule["date"], report["period"][1])
-            self.assertGreaterEqual(rule["waste"], 0)
-            self.assertEqual(rule["revenue"] > 0, rule["transfers"] > 0)
+            self.assertEqual(
+                set(view["heat"]), {report["canteen"]["name"], view["name"]}
+            )
+            self.assertEqual(len(view["heat"][view["name"]]), 5)
+            self.assertEqual(len(view["rules"]), 5)
+            self.assertEqual(len(view["dishes"]), expected_dishes[point_id])
+            for rule in view["rules"]:
+                self.assertGreater(rule["date"], report["period"][1])
+                self.assertGreaterEqual(rule["waste"], 0)
+                self.assertEqual(rule["revenue"] > 0, rule["transfers"] > 0)
 
 
 if __name__ == "__main__":

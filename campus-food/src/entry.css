@@ -159,14 +159,6 @@
 .entry-submit:active {
   background: #1b514b;
 }
-.entry-form-note {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.5;
-}
 .entry-footer {
   flex: none;
   width: min(1120px, calc(100% - 48px));

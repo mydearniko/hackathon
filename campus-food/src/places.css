@@ -74,6 +74,19 @@
 .campus-places-list strong {
   font-size: 14px;
 }
+.arrival-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.arrival-note.good {
+  color: #1f6b43;
+  font-weight: 600;
+}
+.arrival-note.bad {
+  color: #9a3d2f;
+  font-weight: 600;
+}
 
 .venue-walking-distance {
   margin: 8px 12px 0;
@@ -82,9 +95,3 @@
   font-weight: 650;
 }
 
-.venue-route-note {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-weight: 400;
-}

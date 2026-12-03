@@ -84,16 +84,11 @@ export default function EntryScreen({ onEnter }) {
           <button type="submit" className="entry-submit">
             Продолжить
           </button>
-          <p className="entry-form-note">
-            Учебный архив чеков и производства за 9–27 ноября 2026 года.
-            Данные загружаются из CSV в проекте.
-          </p>
         </form>
       </div>
 
       <footer className="entry-footer">
         <span>СГТУ имени Гагарина Ю. А.</span>
-        <span>Учебный сервис · 2026</span>
       </footer>
     </main>
   );

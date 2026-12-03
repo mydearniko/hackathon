@@ -14,8 +14,8 @@ const walkingNetwork = buildWalkingNetwork(campusData.features);
 const alternativePlaces = geo.nearby
   .map((place) => ({ ...place, distance: distanceTo(geo.center, place.coordinates) }))
   .sort((a, b) => a.distance - b.distance)
-  .slice(0, 3)
-  .filter((place) => !place.pointId);
+  .filter((place) => !place.pointId)
+  .slice(0, 3);
 
 const destinations = {
   ...geo.points,
@@ -39,7 +39,7 @@ export function walkingRoutes(origin) {
 
 export function CampusMap({
   rows, demo, preview, setPreview, origin, onPlaceOrigin,
-  pickingOrigin, setPickingOrigin, routes, route,
+  pickingOrigin, setPickingOrigin, routes, route, arrival,
 }) {
   const [unavailable, setUnavailable] = useState(false);
   const fail = useCallback(() => {
@@ -51,15 +51,14 @@ export function CampusMap({
     ...place,
     route: routes["alt:" + place.name],
   })), [routes]);
-  const load =
-    rows.length > 0
-      ? rows.reduce(
-          (sum, point) =>
-            sum +
-            ({ free: 0, moderate: 0.5, high: 1 }[point.status] ?? 0),
-          0,
-        ) / rows.length
-      : 0;
+  let observed = 0;
+  let total = 0;
+  for (const point of rows) {
+    if (point.status === "unknown") continue;
+    observed++;
+    total += point.status === "high" ? 1 : point.status === "moderate" ? 0.5 : 0;
+  }
+  const load = observed ? total / observed : 0;
   const altScale = 0.55 + load * 0.35;
 
   return (
@@ -86,6 +85,7 @@ export function CampusMap({
           pickingOrigin={pickingOrigin}
           setPickingOrigin={setPickingOrigin}
           route={route}
+          arrival={arrival}
         />
       )}
       <span className="map-mode-badge">{route?.segments.length && !route.directionOnly ? "План маршрута" : "OSM 3D"}</span>

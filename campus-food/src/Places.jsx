@@ -1,18 +1,21 @@
 import React, { useState } from "react";
-import { STATUS } from "./load.js";
+import { STATUS, clock } from "./load.js";
+import { recommendation } from "./forecast.js";
 import { formatRouteDistance, sortPlaces } from "./sort.js";
 import "./places.css";
 
 const sortOptions = [
   ["distance", "По расстоянию"],
   ["load", "По загрузке"],
+  ["arrival", "К прибытию"],
 ];
 
-export function Places({ rows, selectedId, onSelect, origin, routes }) {
-  const [sort, setSort] = useState("load");
+export function Places({ rows, selectedId, onSelect, origin, routes, arrival }) {
+  const [sort, setSort] = useState("arrival");
   const places = sortPlaces(rows.map((point) => ({
     ...point,
     distance: routes[point.id]?.distance ?? Infinity,
+    arrivalStatus: arrival?.[point.id]?.status,
   })), sort);
 
   return (
@@ -41,7 +44,11 @@ export function Places({ rows, selectedId, onSelect, origin, routes }) {
             >
               <strong>{point.name}</strong>
               <span className={"badge " + point.status}><i aria-hidden="true" />{STATUS[point.status]}</span>
-              {point.synthetic && <span>Тестовые данные</span>}
+              {arrival?.[point.id] && (
+                <span className={"arrival-note " + recommendation(point.status, arrival[point.id].status).tone}>
+                  {recommendation(point.status, arrival[point.id].status).label} · к {clock(arrival[point.id].minute)}
+                </span>
+              )}
               {routes[point.id] && <span>{formatRouteDistance(routes[point.id])}</span>}
             </button>
           </li>

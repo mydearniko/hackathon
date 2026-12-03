@@ -39,6 +39,7 @@ export default function CampusMap3D({
   pickingOrigin,
   setPickingOrigin,
   route,
+  arrival,
 }) {
   const hostRef = useRef(null),
     canvasRef = useRef(null),
@@ -570,7 +571,10 @@ export default function CampusMap3D({
               aria-label={
                 item.alt
                   ? label + ", " + STATUS.unknown
-                  : label + ", " + STATUS[item.point.status]
+                  : label + ", " + STATUS[item.point.status] +
+                    (arrival?.[item.point.id]?.status
+                      ? ", к прибытию: " + STATUS[arrival[item.point.id].status]
+                      : "")
               }
               onPointerEnter={(event) => {
                 if (
@@ -641,7 +645,11 @@ export default function CampusMap3D({
                 : `≈ ${Math.round(popupItem.place.distance / 10) * 10} м от СГТУ по прямой`}
             </small>
           ) : (
-            <VenueStatus point={popupItem.point} demo={demo} />
+            <VenueStatus
+              point={popupItem.point}
+              demo={demo}
+              arrival={arrival?.[popupItem.point.id]}
+            />
           )}
           <span className="map-3d-popup-hint">
             Нажмите, чтобы открыть карточку

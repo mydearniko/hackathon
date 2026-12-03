@@ -1,4 +1,5 @@
 .report-nav { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:22px; }
+.report-toolbar { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
 .report-nav button,.report-filter select { border:1px solid var(--line); background:white; border-radius:8px; padding:9px 13px; font:inherit; font-size:14px; }
 .report-nav button[aria-pressed=true] { color:white; background:var(--forest); border-color:var(--forest); }
 .manager-report { display:grid; gap:16px; }

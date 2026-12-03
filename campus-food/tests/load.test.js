@@ -16,6 +16,13 @@ import {
   dishDemand,
   mergeDashboards,
 } from "../src/admin-data.js";
+import {
+  arrivalMinutes,
+  forecastDates,
+  forecastRows,
+  recommendation,
+  rowsFor,
+} from "../src/forecast.js";
 const source = (name) =>
   readFileSync(
     new URL("../public/data/" + name + ".csv", import.meta.url),
@@ -100,6 +107,48 @@ test("каждый чек один раз, окно открыто слева, �
   assert.ok(
     evaluate(history, "2026-11-20", 736).every((p) => p.status === "unknown"),
   );
+});
+test("вне покрытия нет данных, а ноль чеков внутри покрытия — измеримый ноль", () => {
+  const day = "2026-11-20";
+  const history = historyFromCsv(
+    `receipt_id,datetime\na,${day} 12:00:00\nb,${day} 12:30:00`,
+  );
+  const at = (minute) => evaluate(history, day, minute)[0];
+  assert.deepEqual(
+    [at(715).status, at(715).count, at(715).updated],
+    ["unknown", null, null],
+  );
+  assert.equal(at(745).count, 0);
+  assert.equal(at(745).status, "free");
+  assert.equal(at(750).count, 1);
+  assert.equal(at(751).status, "unknown");
+});
+test("прогноз строится на следующую учебную неделю по тем же дням", () => {
+  assert.deepEqual(forecastDates(archive), [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+  ]);
+  const forecast = forecastRows(archive, "2026-11-30", 780);
+  assert.equal(forecast.length, 8);
+  for (const point of forecast.slice(0, 5)) {
+    assert.equal(point.forecast, true);
+    assert.ok(point.count > 0, point.id);
+  }
+  assert.equal(rowsFor(archive, "2026-11-20", 780)[0].forecast, undefined);
+  assert.equal(rowsFor(archive, "2026-11-30", 780)[0].forecast, true);
+});
+
+test("время пути и рекомендация к прибытию считаются по правилу", () => {
+  assert.equal(arrivalMinutes({ distance: 560 }), 7);
+  assert.equal(arrivalMinutes(null), 10);
+  assert.equal(recommendation("high", "moderate").tone, "good");
+  assert.equal(recommendation("free", "high").tone, "bad");
+  assert.equal(recommendation("high", "high").tone, "bad");
+  assert.equal(recommendation("free", "moderate").label, "К прибытию умеренно");
+  assert.equal(recommendation("unknown", "free").tone, "unknown");
 });
 test("API проверяет свежесть отдельно, игнорирует будущее, пропуски и дубликаты", () => {
   const now = Date.parse("2026-11-20T13:00:00+04:00");
@@ -275,7 +324,7 @@ test("три учебных заведения показывают загруз
   const sales = syntheticIds.map((id) => source(id + "_transactions"));
   const history = historyFromCsv(source("cafeteria_transactions"), ...sales);
   const day = "2026-11-20";
-  const sample = evaluate(history, day, 780, true);
+  const sample = evaluate(history, day, 780);
   for (const [index, id] of syntheticIds.entries()) {
     assert.ok(sample.find((point) => point.id === id).count > 0);
     const dashboard = dashboardFromCsv(source(id + "_production"), sales[index], id);

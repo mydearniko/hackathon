@@ -106,11 +106,13 @@ function salesFromCsv(text, pointId, filterLocation = false) {
 
     const [, date, hour, minute] = timestamp;
     const halfHour = Number(hour) * 2 + Math.floor(Number(minute) / 30);
+    const slot = Number(hour) * 4 + Math.floor(Number(minute) / 15);
     const receiptId = idIndex < 0 ? null : row[idIndex]?.trim() || null;
     const sales = salesByDay.get(date) ?? [];
     sales.push({
       dish,
       halfHour,
+      slot,
       quantity,
       revenue: quantity * price,
       receiptId,

@@ -63,10 +63,10 @@ export const POINTS = [
   },
 ];
 export const STATUS = {
-  free: "Свободно",
-  moderate: "Умеренно",
-  high: "Высокая загрузка",
-  unknown: "Нет свежих данных",
+  free: "Низкий поток",
+  moderate: "Умеренный поток",
+  high: "Высокий поток",
+  unknown: "Нет данных",
 };
 export const START = 600;
 export const END = 930;
@@ -131,7 +131,7 @@ function readFile(text, cafeteria, days) {
     receipts.set(id, Math.min(t, receipts.get(id) ?? t));
   }
 }
-function sample(times, minute) {
+export function sample(times, minute) {
   if (!times?.length || minute < times[0] || minute > times.at(-1)) return null;
   let count = 0,
     latest = null;
@@ -168,19 +168,11 @@ export function historyFromCsv(canteen, ...cafes) {
   }
   return { days, limits };
 }
-export function evaluate(history, day, minute, fill = false) {
+export function evaluate(history, day, minute) {
   return POINTS.map((point) => {
     const times = history?.days[day]?.[point.id];
     const obs = sample(times, minute);
     if (!obs) {
-      if (fill && times?.length)
-        return {
-          ...point,
-          status: "free",
-          count: 0,
-          updated: clock(minute),
-          lastReceipt: null,
-        };
       return { ...point, status: "unknown", count: null, updated: null };
     }
     const { low, high } = history.limits[point.id];
@@ -294,11 +286,11 @@ export function menusFromCsv(canteen, ...cafes) {
 export async function fetchMenus(signal) {
   return menusFromCsv(...await fetchTransactions(signal));
 }
-export function firstPeak(history, day) {
+export function firstPeak(history, day, rows = evaluate) {
   // The demo's "all points overloaded" moment covers the five campus venues;
   // the three nearby venues have their own synthetic profiles.
   for (let t = START; t <= END; t += STEP) {
-    if (evaluate(history, day, t).every((p) => p.synthetic || p.status === "high")) return t;
+    if (rows(history, day, t).every((p) => p.synthetic || p.status === "high")) return t;
   }
   return null;
 }

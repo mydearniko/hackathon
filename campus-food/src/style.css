@@ -414,8 +414,6 @@ h2 {
 .venue-menu-subhead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   padding-bottom: 7px;
   border-bottom: 1px solid #eef2eb;
 }
@@ -424,12 +422,6 @@ h2 {
   color: #253d2e;
   font-size: 13px;
   font-weight: 650;
-}
-.venue-menu-subhead span {
-  color: #899487;
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 .venue-menu-card .venue-dishes {
   margin: 2px 0 0;
@@ -480,6 +472,15 @@ h2 {
   color: #748074;
   font-size: 11px;
   line-height: 1.35;
+}
+.venue-status .arrival-good {
+  color: #1f6b43;
+}
+.venue-status .arrival-bad {
+  color: #9a3d2f;
+}
+.venue-status .arrival-unknown {
+  color: #748074;
 }
 .venue-map-link {
   display: inline-flex;
@@ -587,6 +588,12 @@ h2 {
   border-radius: 50%;
   background: var(--status);
 }
+.legend-note {
+  margin: 0 18px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .badge i {
   height: 4px;
   flex: none;
@@ -632,15 +639,6 @@ h2 {
   border-radius: 9px;
   background: var(--accent-tint);
   color: var(--forest);
-}
-.demo-title h2 {
-  font-size: 16px;
-  letter-spacing: -0.025em;
-}
-.demo-title p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 .demo-switch {
   display: grid;
@@ -1339,12 +1337,6 @@ h2 {
   .demo-heading .square {
     width: 30px;
     height: 30px;
-  }
-  .demo-title h2 {
-    font-size: 14px;
-  }
-  .demo-title p {
-    font-size: 11px;
   }
   .demo-content {
     grid-template-columns: minmax(0, 1fr);

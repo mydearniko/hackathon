@@ -23,11 +23,18 @@ import {
   END,
   STEP,
   clock,
-  evaluate,
   fetchHistory,
   fetchMenus,
   firstPeak,
 } from "./load.js";
+import {
+  arrivalMinutes,
+  forecastDates,
+  forecastRows,
+  isForecastDay,
+  recommendation,
+  rowsFor,
+} from "./forecast.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap, walkingRoutes } from "./map.jsx";
 import { formatRouteDistance } from "./sort.js";
@@ -62,7 +69,7 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
+function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, arrival }) {
   const [menus, setMenus] = useState(null);
   const [error, setError] = useState(false);
   const panelRef = useRef(null);
@@ -105,7 +112,7 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
             {place
               ? "Альтернатива"
               : selection
-                ? (selection.synthetic ? "Тестовые данные · " : "СГТУ · ") + selection.type
+                ? "СГТУ · " + selection.type
                 : "СГТУ"}
           </p>
           <h3 id="venue-menu-title">{selection?.name ?? "О заведении"}</h3>
@@ -128,9 +135,6 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
             : pickingOrigin
               ? "Укажите новое место на карте."
               : "Сначала поставьте метку «Я здесь», затем выберите заведение."}
-          {route?.directionOnly && <small className="venue-route-note">Пунктир показывает только направление к заведению.</small>}
-          {route?.stopsAtBuilding && <small className="venue-route-note">До внешней границы здания. Положение входа в данных карты не указано.</small>}
-          {route?.approximate && <small className="venue-route-note">Примерный путь. Переходы на нём могут быть не размечены.</small>}
         </p>
       )}
       {!selection ? (
@@ -157,7 +161,7 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
         </section>
       ) : (
         <>
-          {pinned && <VenueStatus point={selection} demo />}
+          {pinned && <VenueStatus point={selection} demo arrival={arrival} />}
           <dl className="venue-facts">
             {[
               [Clock3, "Часы работы", selection.hours],
@@ -179,7 +183,6 @@ function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin }) {
           <section className="venue-menu-card" aria-labelledby="venue-dishes-title">
             <div className="venue-menu-subhead">
               <h4 id="venue-dishes-title">Меню</h4>
-              <span>{selection.id === "doner" ? "Тестовое" : "Из архива"}</span>
             </div>
             {dishes?.length ? (
               <ul className="venue-dishes">
@@ -209,9 +212,9 @@ function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
       minutes.map((t) =>
-        evaluate(history, day, t, true).reduce(
-          (sum, p) => sum + (p.count ?? 0),
-          0,
+        rowsFor(history, day, t).reduce(
+          (sum, p) => (p.count === null ? sum : (sum ?? 0) + p.count),
+          null,
         ),
       ),
     [history, day],
@@ -223,7 +226,7 @@ function Timeline({ history, day, minute, playhead, change }) {
         {values.map((n, i) => (
           <i
             key={i}
-            style={{ height: 6 + (n / max) * 86 + "%" }}
+            style={{ height: n === null || n === 0 ? 0 : 6 + (n / max) * 86 + "%" }}
             className={minutes[i] <= minute ? "past" : ""}
           />
         ))}
@@ -268,26 +271,22 @@ function DemoPanel({
   playhead,
   error,
 }) {
-  const dates = Object.keys(history?.days ?? {}).sort();
+  const archiveDates = Object.keys(history?.days ?? {}).sort();
+  const forecast = forecastDates(history);
   const ready = Boolean(history && day);
   return (
-    <section className="panel demo-panel" aria-labelledby="demo-title">
+    <section className="panel demo-panel" aria-label="Воспроизведение">
       <div className="demo-heading">
         <span className="square" aria-hidden="true">
           <SlidersHorizontal size={18} />
         </span>
-        <div className="demo-title">
-          <h2 id="demo-title">Демонстрационный режим</h2>
-          <p id="demo-description">Просмотр исторических данных</p>
-        </div>
         <button
           type="button"
           className="demo-switch"
           role="switch"
           aria-checked={open}
           aria-controls="demo-controls"
-          aria-labelledby="demo-title"
-          aria-describedby="demo-description"
+          aria-label="Показать элементы управления"
           onClick={onToggle}
         >
           <span aria-hidden="true" />
@@ -314,11 +313,22 @@ function DemoPanel({
                           value={day}
                           onChange={(e) => setDay(e.target.value)}
                         >
-                          {dates.map((v) => (
-                            <option key={v} value={v}>
-                              {dateLabel(v)}
-                            </option>
-                          ))}
+                          <optgroup label="Архив">
+                            {archiveDates.map((v) => (
+                              <option key={v} value={v}>
+                                {dateLabel(v)}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {forecast.length > 0 && (
+                            <optgroup label="Прогноз">
+                              {forecast.map((v) => (
+                                <option key={v} value={v}>
+                                  {dateLabel(v)} · прогноз
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
                         <ChevronDown aria-hidden="true" />
                       </div>
@@ -345,7 +355,11 @@ function DemoPanel({
                   <div className="demo-chart">
                     <div className="chart-label">
                       <span>Поток чеков</span>
-                      <span>За день</span>
+                      <span>
+                        {isForecastDay(history, day)
+                          ? "Сумма прогноза по точкам"
+                          : "Сумма по точкам с данными"}
+                      </span>
                     </div>
                     <Timeline
                       history={history}
@@ -388,7 +402,7 @@ function DemoPanel({
                         ? "Пауза"
                         : paused
                           ? "Продолжить воспроизведение"
-                          : "Запустить демо"}
+                          : "Запустить воспроизведение"}
                     </button>
                     <p className={playing ? "step loop active" : "step loop"}>
                       <Repeat2 size={15} aria-hidden="true" />
@@ -479,7 +493,7 @@ function App({ onExit }) {
       controller.abort();
     };
   }, [history]);
-  const peak = useMemo(() => firstPeak(history, day), [history, day]);
+  const peak = useMemo(() => firstPeak(history, day, rowsFor), [history, day]);
   useEffect(() => {
     if (!playing || !demoMode || !ready) return;
     const cursor = playhead.current;
@@ -555,10 +569,28 @@ function App({ onExit }) {
     setPreview(null);
   }
   const rows = useMemo(
-    () => evaluate(history, day, minute, true),
+    () => rowsFor(history, day, minute),
     [history, day, minute],
   );
   const routes = useMemo(() => walkingRoutes(origin), [origin]);
+  const arrival = useMemo(() => {
+    const result = {};
+    for (const point of rows) {
+      const walkMinutes = arrivalMinutes(routes[point.id]);
+      const at = minute + walkMinutes;
+      const forecast = forecastRows(history, day, at).find(
+        (row) => row.id === point.id,
+      );
+      result[point.id] = {
+        ...forecast,
+        minute: at,
+        walkMinutes,
+        estimated: !routes[point.id],
+        recommendation: recommendation(point.status, forecast?.status),
+      };
+    }
+    return result;
+  }, [history, day, minute, rows, routes]);
   const detailed =
     preview && preview.mode !== "hover" && preview.mode !== "focus";
   const selection = !detailed
@@ -602,7 +634,7 @@ function App({ onExit }) {
           </div>
           {ready && (
             <p className="map-snapshot">
-              Архив <time dateTime={day + "T" + clock(minute) + ":00+04:00"}>
+              <time dateTime={day + "T" + clock(minute) + ":00+04:00"}>
                 {dateLabel(day)}, {clock(minute)}
               </time>
             </p>
@@ -622,6 +654,11 @@ function App({ onExit }) {
                 </span>
               ))}
             </div>
+            <p className="legend-note">
+              Чеки за последние 15 минут относительно обычного уровня каждой
+              точки. «К прибытию» — прогноз по тому же дню недели за предыдущие
+              недели. Это не длина очереди.
+            </p>
             <CampusMap
               rows={rows}
               demo
@@ -633,6 +670,7 @@ function App({ onExit }) {
               setPickingOrigin={setPickingOrigin}
               routes={routes}
               route={route}
+              arrival={arrival}
             />
           </div>
           <VenueMenu
@@ -642,6 +680,7 @@ function App({ onExit }) {
             route={route}
             origin={origin}
             pickingOrigin={pickingOrigin}
+            arrival={selection ? arrival[selection.id] : null}
           />
         </div>
       </section>
@@ -650,6 +689,7 @@ function App({ onExit }) {
         selectedId={selection?.id}
         routes={routes}
         origin={origin}
+        arrival={arrival}
         onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
       />
       <DemoPanel

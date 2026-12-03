@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Database, RefreshCw } from "lucide-react";
 import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
-import { POINTS } from "./load.js";
+import { POINTS, fetchHistory } from "./load.js";
 import { BrandName, RoleButton } from "./brand.jsx";
 import { ManagerReport } from "./manager-report.jsx";
+import { PointSelect } from "./point-select.jsx";
 import "./admin.css";
 
 const calendar = new Intl.DateTimeFormat("ru-RU", {
@@ -291,6 +292,7 @@ function DemandSummary({ stats }) {
 export default function AdminDashboard({ pointId, onPointChange, onExit }) {
   const point = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
   const [data, setData] = useState(null);
+  const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
   const [section, setSection] = useState("Заведение");
@@ -299,9 +301,15 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchDashboard(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+    Promise.all([
+      fetchDashboard(controller.signal),
+      fetchHistory(controller.signal),
+    ])
+      .then(([result, archive]) => {
+        if (!controller.signal.aborted) {
+          setData(result);
+          setHistory(archive);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -356,26 +364,10 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
         <div className="admin-title-row">
           <div>
             <h1>{point.name}</h1>
-            <p className="admin-subtitle">{point.type} · {point.synthetic ? "тестовые данные" : "данные учебного архива"}</p>
+            <p className="admin-subtitle">{point.type}</p>
           </div>
           <div className="admin-filters">
-            <label className="admin-filter admin-filter-point">
-              <span>Заведение</span>
-              <span className="admin-filter-control">
-                <select
-                  value={point.id}
-                  onChange={(event) => onPointChange?.(event.target.value)}
-                  aria-label="Заведение"
-                >
-                  {POINTS.map((item, index) => (
-                    <option key={item.id} value={item.id}>
-                      №{index + 1} · {item.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} aria-hidden="true" />
-              </span>
-            </label>
+            <PointSelect pointId={point.id} onPointChange={onPointChange} />
             {stats && (
               <>
                 <label className="admin-filter">
@@ -419,7 +411,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
             Загружаем продажи и списания…
           </p>
         ) : !stats ? (
-          <p className="admin-loading" role="status">В архиве пока нет записей.</p>
+          <p className="admin-loading" role="status">Пока нет записей.</p>
         ) : (
           <>
             <FinancialSummary revenue={stats.revenue} wasteCost={stats.wasteCost} />
@@ -432,7 +424,13 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
             </div>
           </>
         )}
-        </> : <ManagerReport recommendations={section === "Рекомендации для управляющего"} />}
+        </> : <ManagerReport
+          pointId={point.id}
+          onPointChange={onPointChange}
+          history={history}
+          data={data}
+          recommendations={section === "Рекомендации для управляющего"}
+        />}
       </div>
     </main>
   );
