@@ -1,5 +1,4 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Store } from "lucide-react";
 import geography from "./data/geography.json";
 import CampusMap3D from "./map-3d.jsx";
 import "./map-3d.css";
@@ -25,12 +24,23 @@ export function nearbyPlaces() {
     .slice(0, 3);
 }
 
-export function CampusMap({ rows, focus, demo, selectedId, onSelect }) {
+export function CampusMap({ rows, demo, preview, setPreview }) {
   const [unavailable, setUnavailable] = useState(false);
-  const fail = useCallback(() => setUnavailable(true), []);
+  const fail = useCallback(() => {
+    setUnavailable(true);
+    setPreview(null);
+  }, [setPreview]);
   const altPlaces = useMemo(() => nearbyPlaces(), []);
-  const alternativesActive =
-    rows.length > 0 && rows.every((p) => p.status === "high");
+  const load =
+    rows.length > 0
+      ? rows.reduce(
+          (sum, point) =>
+            sum +
+            ({ free: 0, moderate: 0.5, high: 1 }[point.status] ?? 0),
+          0,
+        ) / rows.length
+      : 0;
+  const altScale = 0.55 + load * 0.35;
 
   return (
     <div className="map-wrap">
@@ -46,23 +56,14 @@ export function CampusMap({ rows, focus, demo, selectedId, onSelect }) {
         <CampusMap3D
           points={rows}
           alternatives={altPlaces}
-          alternativesActive={alternativesActive}
-          focus={focus}
+          altScale={altScale}
           demo={demo}
-          selectedId={selectedId}
-          onSelect={onSelect}
+          preview={preview}
+          setPreview={setPreview}
           onFail={fail}
         />
       )}
       <span className="map-mode-badge">OSM 3D</span>
-      <span
-        className="map-alternatives"
-        data-visible={alternativesActive}
-        aria-hidden={alternativesActive ? undefined : "true"}
-      >
-        <Store size={13} />
-        Показаны альтернативы рядом
-      </span>
       <div className="map-foot">
         <div className="map-sources">
           <a

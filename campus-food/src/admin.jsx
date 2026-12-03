@@ -185,7 +185,7 @@ function ProductionPanel({ stats }) {
       </div>
       {stats.production.length > 0 && (
         <p className="admin-card-note">
-          Списания оценены по себестоимости порции из cafeteria_production.csv.
+          Списания оценены по себестоимости порции из CSV производства.
         </p>
       )}
     </section>
@@ -224,8 +224,7 @@ function MappingPanel({ menuMapping, pointId }) {
         </table>
       </div>
       <p className="admin-card-note">
-        Соответствия из menu_mapping.csv. Одно блюдо столовой сопоставлено с
-        блюдом в обоих кафе.
+        Соответствия из CSV меню для выбранной точки.
       </p>
     </section>
   );
@@ -415,7 +414,9 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
                 <DishTable dishes={stats.dishes} />
               </section>
 
-              {point.id === "canteen" && <ProductionPanel stats={stats} />}
+              {(point.id === "canteen" || stats.production.length > 0) && (
+                <ProductionPanel stats={stats} />
+              )}
               <MappingPanel menuMapping={stats.menuMapping} pointId={point.id} />
             </div>
 
@@ -424,7 +425,11 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
               <span>
                 Источник: {data.transactions.length} строк чеков,{" "}
                 {data.production.length} строк производства,{" "}
-                {data.menuMapping.length} соответствий меню. Учебный архив
+                {Object.values(data.menuMappings ?? {}).reduce(
+                  (sum, rows) => sum + rows.length,
+                  0,
+                )}{" "}
+                соответствий меню. Учебный архив
                 9–27 ноября 2026 года.
               </span>
             </footer>

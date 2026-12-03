@@ -12,59 +12,25 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
-  X,
 } from "lucide-react";
 import geography from "./data/geography.json";
 import { STATUS } from "./load.js";
+import { VenueStatus } from "./venue-status.jsx";
 import { pinGlyph } from "./pin-glyph.js";
 import { createCampusScene } from "./terrain-scene.js";
 import "./map-3d.css";
 
 const PIN_HEIGHT = 40;
 const EDGE = 8;
-
-function PointBody({ point, demo }) {
-  return (
-    <div className="venue-popup">
-      <strong>{point.name}</strong>
-      <span className={"badge " + point.status}>
-        <i />
-        {STATUS[point.status]}
-      </span>
-      <small>
-        {point.updated
-          ? (demo ? "Время оценки: " : "Наблюдение: ") + point.updated
-          : "Время обновления неизвестно"}
-      </small>
-      {demo && point.lastReceipt && (
-        <small>Последний чек: {point.lastReceipt}</small>
-      )}
-    </div>
-  );
-}
-function AlternativeBody({ place }) {
-  return (
-    <div className="venue-popup">
-      <strong>{place.name}</strong>
-      <small>Альтернатива рядом с кампусом</small>
-      <small>
-        ≈ {Math.round(place.distance / 10) * 10} м от кампуса по прямой
-      </small>
-      <a href={place.url} target="_blank" rel="noreferrer">
-        Открыть на карте
-      </a>
-    </div>
-  );
-}
+const isBrief = (mode) => mode === "hover" || mode === "focus";
 
 export default function CampusMap3D({
   points,
   alternatives,
-  alternativesActive,
-  focus,
+  altScale = 0.65,
   demo,
-  selectedId,
-  onSelect,
+  preview,
+  setPreview,
   onFail,
 }) {
   const hostRef = useRef(null),
@@ -75,19 +41,14 @@ export default function CampusMap3D({
     failRef = useRef(onFail),
     dead = useRef(false),
     frame = useRef(0),
-    activeItemsRef = useRef([]),
-    pinItemsRef = useRef([]),
+    itemsRef = useRef([]),
     popupItemRef = useRef(null),
-    popupIdRef = useRef(null),
+    markerPointer = useRef(null),
     pointers = useRef(new Map()),
     drag = useRef(null),
     pinch = useRef(null);
-  const [ready, setReady] = useState(false),
-    [popupId, setPopupId] = useState(null),
-    [popupVisible, setPopupVisible] = useState(false),
-    [retainedPopup, setRetainedPopup] = useState(null);
+  const [ready, setReady] = useState(false);
   failRef.current = onFail;
-  popupIdRef.current = popupId;
 
   const pointItems = useMemo(
     () =>
@@ -109,32 +70,36 @@ export default function CampusMap3D({
       })),
     [alternatives],
   );
-  const altActive = alternativesActive;
   const pinItems = useMemo(
     () => [...pointItems, ...alternativeItems],
     [pointItems, alternativeItems],
   );
-  const activeItems = altActive ? pinItems : pointItems;
-  const popupItem = popupId
-    ? activeItems.find((item) => item.key === popupId)
-    : null;
-  activeItemsRef.current = activeItems;
-  pinItemsRef.current = pinItems;
+  const popupItem =
+    preview?.mode === "hover" || preview?.mode === "focus"
+      ? pinItems.find((item) => item.key === preview.id)
+      : null;
+  itemsRef.current = pinItems;
   popupItemRef.current = popupItem;
 
   const placePopup = useCallback((scene, width, height) => {
     const el = popupRef.current,
-      id = popupIdRef.current;
-    if (!el || !id) return;
-    const item = activeItemsRef.current.find((v) => v.key === id);
-    if (!item) return;
+      item = popupItemRef.current;
+    if (!el || !item) return;
     let pt = null;
     try {
       pt = scene.project(item.coords);
     } catch {
       pt = null;
     }
-    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) {
+    if (
+      !pt ||
+      pt.x < 0 ||
+      pt.y < 0 ||
+      pt.x > width ||
+      pt.y > height ||
+      !Number.isFinite(pt.x) ||
+      !Number.isFinite(pt.y)
+    ) {
       el.style.visibility = "hidden";
       return;
     }
@@ -146,7 +111,7 @@ export default function CampusMap3D({
       Math.min(pt.x - pw / 2, width - pw - EDGE),
     );
     let top = pt.y - PIN_HEIGHT - ph - EDGE;
-    if (top < EDGE) top = pt.y + EDGE;
+    if (top < EDGE) top = pt.y + 26;
     top = Math.max(EDGE, Math.min(top, height - ph - 30));
     el.style.transform = "translate3d(" + left + "px," + top + "px,0)";
   }, []);
@@ -166,7 +131,7 @@ export default function CampusMap3D({
     if (!host) return moving;
     const width = host.clientWidth,
       height = host.clientHeight;
-    for (const item of pinItemsRef.current) {
+    for (const item of itemsRef.current) {
       const el = pinsRef.current.get(item.key);
       if (!el) continue;
       let pt = null;
@@ -179,17 +144,17 @@ export default function CampusMap3D({
         !pt ||
         !Number.isFinite(pt.x) ||
         !Number.isFinite(pt.y) ||
-        pt.x < -90 ||
-        pt.y < -90 ||
-        pt.x > width + 90 ||
-        pt.y > height + 90
+        pt.x < 0 ||
+        pt.y < 0 ||
+        pt.x > width ||
+        pt.y > height
       ) {
         el.style.visibility = "hidden";
         continue;
       }
       el.style.visibility = "";
-      const pinX = Math.max(EDGE + 17, Math.min(pt.x, width - EDGE - 17));
-      const pinY = Math.max(PIN_HEIGHT + EDGE, Math.min(pt.y, height - EDGE));
+      const pinX = pt.x;
+      const pinY = pt.y;
       el.style.setProperty("--pin-x", pinX + "px");
       el.style.setProperty("--pin-y", pinY + "px");
       const label = el.querySelector(".pin-label");
@@ -248,20 +213,6 @@ export default function CampusMap3D({
     return Math.max(0, Math.min(170, ms));
   }, []);
 
-  const closePopup = useCallback(() => {
-    if (popupItemRef.current) setRetainedPopup(popupItemRef.current);
-    setPopupId(null);
-    setPopupVisible(false);
-  }, []);
-
-  const showPopup = useCallback((key) => {
-    if (!activeItemsRef.current.some((item) => item.key === key)) return;
-    if (popupIdRef.current === key) return;
-    setPopupId(key);
-    setPopupVisible(false);
-    setRetainedPopup(null);
-  }, []);
-
   // panBy follows drag semantics: positive deltas move the scene content.
   const moveContent = useCallback(
     (dx, dy, animate = false) => {
@@ -310,13 +261,13 @@ export default function CampusMap3D({
   const resetView = useCallback(() => {
     act((s) =>
       s.reset(
-        activeItemsRef.current.map((v) => v.coords),
+        itemsRef.current.map((v) => v.coords),
         { animate: true, duration: motionDuration() },
       ),
     );
-    closePopup();
+    setPreview(null);
     schedule();
-  }, [act, schedule, motionDuration, closePopup]);
+  }, [act, schedule, motionDuration, setPreview]);
 
   useEffect(() => {
     const host = hostRef.current,
@@ -348,7 +299,7 @@ export default function CampusMap3D({
     };
     fit();
     try {
-      scene.reset(activeItemsRef.current.map((v) => v.coords));
+      scene.reset(itemsRef.current.map((v) => v.coords));
     } catch {
       failRef.current?.();
       return;
@@ -394,56 +345,13 @@ export default function CampusMap3D({
     };
   }, [schedule]);
 
-  const previousFraming = useRef({ altActive, demo });
-  useEffect(() => {
-    const previous = previousFraming.current;
-    if (!ready || (previous.altActive === altActive && previous.demo === demo)) return;
-    previousFraming.current = { altActive, demo };
-    resetView();
-  }, [altActive, demo, ready, resetView]);
-
-  useEffect(() => {
-    if (!focus || !ready) return;
-    const item = activeItemsRef.current.find(
-      (v) => !v.alt && v.key === focus.id,
-    );
-    if (!item) return;
-    const host = hostRef.current;
-    if (!host) return;
-    const width = host.clientWidth,
-      height = host.clientHeight;
-    const targetX = width / 2,
-      targetY = Math.max(110, Math.min(height - 90, height * 0.62));
-    act((s) =>
-      s.focusOn(item.coords, targetX, targetY, {
-        animate: true,
-        duration: motionDuration(),
-      }),
-    );
-    showPopup(item.key);
-    schedule();
-  }, [focus, ready, act, schedule, motionDuration, showPopup]);
-
-  useEffect(() => {
-    if (!popupId || popupItem) return;
-    setPopupId(null);
-    setPopupVisible(false);
-    setRetainedPopup(null);
-  }, [popupId, popupItem]);
-
   useLayoutEffect(() => {
-    if (!ready || !popupId || !popupItem) return;
+    if (!ready || !popupItem) return;
     const scene = sceneRef.current,
       host = hostRef.current;
     if (!scene || !host) return;
     placePopup(scene, host.clientWidth, host.clientHeight);
-  }, [ready, popupId, popupItem, placePopup]);
-
-  useEffect(() => {
-    if (!ready || !popupId || !popupItem) return;
-    if (popupIdRef.current !== popupId) return;
-    setPopupVisible(true);
-  }, [ready, popupId, popupItem]);
+  }, [ready, popupItem, placePopup]);
 
   useEffect(() => {
     schedule();
@@ -466,7 +374,7 @@ export default function CampusMap3D({
       drag.current = { x: event.clientX, y: event.clientY };
       pinch.current = null;
       canvas.classList.add("is-dragging");
-      closePopup();
+      setPreview(null);
       canvas.focus({ preventScroll: true });
     } else {
       drag.current = null;
@@ -528,19 +436,19 @@ export default function CampusMap3D({
     else if (key === "[") rotate(-15);
     else if (key === "]") rotate(15);
     else if (key === "Home" || key === "0") resetView();
-    else if (key === "Escape") closePopup();
     else handled = false;
     if (handled) event.preventDefault();
   }
 
-  const closingPopup =
-    popupId === null &&
-    retainedPopup &&
-    activeItems.some((item) => item.key === retainedPopup.key)
-      ? retainedPopup
-      : null;
-  const shownPopup = popupItem ?? closingPopup;
-  const popupShown = !!popupItem && popupVisible;
+  function openPreview(item, mode, trigger) {
+    setPreview({ id: item.key, place: item.place, mode, trigger });
+  }
+
+  function endPreview(id, mode) {
+    setPreview((current) =>
+      current?.id === id && current.mode === mode ? null : current,
+    );
+  }
 
   return (
     <div ref={hostRef} className="map-3d">
@@ -559,7 +467,6 @@ export default function CampusMap3D({
       <div className="map-3d-pins" role="group" aria-label="Метки на 3D-карте">
         {pinItems.map((item) => {
           const label = item.alt ? item.place.name : item.point.name;
-          const isActive = !item.alt || altActive;
           return (
             <button
               type="button"
@@ -569,31 +476,59 @@ export default function CampusMap3D({
                 else pinsRef.current.delete(item.key);
               }}
               className={"map-3d-pin" + (item.alt ? " is-alt" : "")}
-              data-visible={isActive}
-              inert={!isActive}
-              tabIndex={isActive ? 0 : -1}
-              aria-hidden={isActive ? undefined : "true"}
+              data-visible="true"
+              tabIndex={0}
               aria-controls="venue-menu"
-              aria-pressed={selectedId === item.key}
-              style={{ pointerEvents: isActive ? "auto" : "none" }}
+              aria-expanded={
+                preview?.id === item.key && !isBrief(preview.mode)
+              }
+              style={
+                item.alt ? { "--alt-scale": altScale } : undefined
+              }
               aria-label={
                 item.alt
-                  ? label + ", альтернатива рядом с кампусом"
+                  ? label + ", альтернатива"
                   : label + ", " + STATUS[item.point.status]
               }
-              onClick={
-                isActive
-                  ? () => {
-                      onSelect({
-                        id: item.key,
-                        name: label,
-                        alternative: item.alt,
-                      });
-                      showPopup(item.key);
-                      schedule();
-                    }
-                  : undefined
-              }
+              onPointerEnter={(event) => {
+                if (
+                  event.pointerType === "mouse" &&
+                  !event.buttons &&
+                  (!preview || isBrief(preview.mode))
+                )
+                  openPreview(item, "hover");
+              }}
+              onPointerLeave={() => endPreview(item.key, "hover")}
+              onPointerDown={(event) => {
+                markerPointer.current = event.pointerType;
+              }}
+              onFocus={(event) => {
+                if (
+                  event.currentTarget.matches(":focus-visible") &&
+                  (!preview || isBrief(preview.mode))
+                )
+                  openPreview(item, "focus");
+              }}
+              onBlur={() => endPreview(item.key, "focus")}
+              onClick={(event) => {
+                if (event.detail === 0) {
+                  openPreview(item, "keyboard", event.currentTarget);
+                } else if (
+                  markerPointer.current === "touch" ||
+                  markerPointer.current === "pen"
+                ) {
+                  if (preview?.id === item.key && !isBrief(preview.mode))
+                    setPreview(null);
+                  else openPreview(item, "touch", event.currentTarget);
+                } else if (
+                  preview?.id === item.key &&
+                  !isBrief(preview.mode)
+                ) {
+                  setPreview(null);
+                } else {
+                  openPreview(item, "mouse", event.currentTarget);
+                }
+              }}
             >
               <span
                 className={
@@ -615,42 +550,22 @@ export default function CampusMap3D({
           );
         })}
       </div>
-      {shownPopup && (
-        <div
-          className="map-3d-popup"
-          ref={popupRef}
-          data-visible={popupShown ? "true" : "false"}
-          role="group"
-          aria-hidden={popupShown ? undefined : "true"}
-          inert={popupShown ? undefined : true}
-          aria-label={
-            shownPopup.alt
-              ? "Альтернатива рядом с кампусом"
-              : "Точка питания"
-          }
-          onTransitionEnd={(event) => {
-            if (
-              event.target !== event.currentTarget ||
-              event.propertyName !== "opacity"
-            )
-              return;
-            if (popupIdRef.current === null) setRetainedPopup(null);
-          }}
-        >
-          <button
-            type="button"
-            className="map-3d-close"
-            aria-label="Закрыть"
-            tabIndex={popupShown ? 0 : -1}
-            onClick={closePopup}
-          >
-            <X size={13} />
-          </button>
-          {shownPopup.alt ? (
-            <AlternativeBody place={shownPopup.place} />
+      {popupItem && (
+        <div className="map-3d-popup" ref={popupRef} aria-hidden="true">
+          <strong className="map-3d-popup-title">
+            {popupItem.alt ? popupItem.place.name : popupItem.point.name}
+          </strong>
+          {popupItem.alt ? (
+            <small>
+              ≈ {Math.round(popupItem.place.distance / 10) * 10} м от кампуса
+              по прямой
+            </small>
           ) : (
-            <PointBody point={shownPopup.point} demo={demo} />
+            <VenueStatus point={popupItem.point} demo={demo} />
           )}
+          <span className="map-3d-popup-hint">
+            Нажмите, чтобы открыть карточку
+          </span>
         </div>
       )}
       <div

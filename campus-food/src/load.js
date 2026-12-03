@@ -1,16 +1,47 @@
 export const POINTS = [
-  { id: "canteen", name: "Столовая 1 корпуса", type: "Столовая" },
+  {
+    id: "canteen",
+    name: "Столовая 1 корпуса",
+    type: "Столовая",
+    hours: "Пн–Пт 09:00–15:00",
+    address: "Политехническая, 77, корпус 1",
+    features: "Горячие обеды, супы, гарниры",
+  },
   {
     id: "entrance",
     name: "Буфет 5 корпуса",
     type: "Буфет",
     csvName: "Кафе у входа",
+    hours: "Пн–Пт 10:30–15:00",
+    address: "Политехническая, 77, корпус 5",
+    features: "Выпечка, сэндвичи, напитки",
   },
   {
     id: "coffee",
     name: "Столовая 25 корпуса",
     type: "Столовая",
     csvName: "Кофейня в корпусе Б",
+    hours: "Пн–Пт 09:00–15:00",
+    address: "Политехническая, 77А, корпус 25",
+    features: "Готовые блюда, салаты, выпечка",
+  },
+  {
+    id: "buffet2",
+    name: "Буфет 2 корпуса",
+    type: "Буфет",
+    csvName: "Буфет корпуса № 2",
+    hours: "Пн–Пт 10:30–15:00",
+    address: "Политехническая, 77, корпус 2",
+    features: "Сэндвичи, супы, выпечка",
+  },
+  {
+    id: "buffet3",
+    name: "Буфет 3 корпуса",
+    type: "Буфет",
+    csvName: "Буфет корпуса № 3",
+    hours: "Пн–Пт 10:30–15:00",
+    address: "Политехническая, 77, корпус 3",
+    features: "Роллы, салаты, выпечка",
   },
 ];
 export const STATUS = {
@@ -93,10 +124,10 @@ function sample(times, minute) {
   }
   return { count, latest };
 }
-export function historyFromCsv(canteen, cafes) {
+export function historyFromCsv(canteen, ...cafes) {
   const days = {};
   readFile(canteen, true, days);
-  readFile(cafes, false, days);
+  for (const text of cafes) readFile(text, false, days);
   const values = Object.fromEntries(POINTS.map((p) => [p.id, []]));
   for (const points of Object.values(days)) {
     for (const [id, receipts] of Object.entries(points)) {
@@ -119,11 +150,21 @@ export function historyFromCsv(canteen, cafes) {
   }
   return { days, limits };
 }
-export function evaluate(history, day, minute) {
+export function evaluate(history, day, minute, fill = false) {
   return POINTS.map((point) => {
-    const obs = sample(history?.days[day]?.[point.id], minute);
-    if (!obs)
+    const times = history?.days[day]?.[point.id];
+    const obs = sample(times, minute);
+    if (!obs) {
+      if (fill && times?.length)
+        return {
+          ...point,
+          status: "free",
+          count: 0,
+          updated: clock(minute),
+          lastReceipt: null,
+        };
       return { ...point, status: "unknown", count: null, updated: null };
+    }
     const { low, high } = history.limits[point.id];
     const status =
       obs.count <= low ? "free" : obs.count >= high ? "high" : "moderate";
@@ -174,6 +215,8 @@ async function fetchTransactions(signal) {
   const files = [
     "cafeteria_transactions.csv",
     "adjacent_cafes_transactions.csv",
+    "buffet_building_2_transactions.csv",
+    "buffet_building_3_transactions.csv",
   ];
   return Promise.all(
     files.map(async (file) => {
@@ -189,9 +232,12 @@ export async function fetchHistory(signal) {
   return historyFromCsv(...await fetchTransactions(signal));
 }
 export async function fetchMenus(signal) {
-  const [canteen, cafes] = await fetchTransactions(signal);
+  const [canteen, ...cafes] = await fetchTransactions(signal);
   const menus = Object.fromEntries(POINTS.map(({ id }) => [id, new Map()]));
-  for (const [text, fixedPoint] of [[canteen, POINTS[0]], [cafes, null]]) {
+  for (const [text, fixedPoint] of [
+    [canteen, POINTS[0]],
+    ...cafes.map((text) => [text, null]),
+  ]) {
     const [header, ...records] = csvRows(text);
     const dishIndex = header.indexOf("dish");
     const priceIndex = header.indexOf("unit_price_rub");
@@ -201,7 +247,11 @@ export async function fetchMenus(signal) {
       throw new Error("Проверьте заголовок CSV");
 
     for (const record of records) {
-      const point = fixedPoint ?? POINTS.find(({ name }) => name === record[locationIndex]);
+      const point =
+        fixedPoint ??
+        POINTS.find(
+          ({ csvName, name }) => (csvName ?? name) === record[locationIndex],
+        );
       const name = record[dishIndex]?.trim();
       const value = record[priceIndex]?.trim();
       const price = Number(value);

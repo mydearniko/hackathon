@@ -1,10 +1,12 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowUpRight,
   Utensils,
   UtensilsCrossed,
-  Sandwich,
+  Croissant,
   Info,
+  MousePointer2,
   SlidersHorizontal,
   CalendarDays,
   Clock3,
@@ -14,6 +16,7 @@ import {
   Repeat2,
   History,
   Map as MapIcon,
+  MapPin,
   LogOut,
   X,
 } from "lucide-react";
@@ -28,9 +31,9 @@ import {
   fetchMenus,
   firstPeak,
 } from "./load.js";
-import { useLive } from "./useLive.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap } from "./map.jsx";
+import { VenueStatus } from "./venue-status.jsx";
 import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
@@ -38,10 +41,11 @@ import "./style.css";
 
 const icons = {
   canteen: UtensilsCrossed,
-  entrance: Sandwich,
+  entrance: Croissant,
   coffee: UtensilsCrossed,
+  buffet2: Croissant,
+  buffet3: Croissant,
 };
-const api = import.meta.env.VITE_LIVE_API_URL?.trim();
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
 const DEMO_PEAK_STEP_MS = 1700;
@@ -51,89 +55,148 @@ const minutes = Array.from(
   (_, i) => START + i * STEP,
 );
 const dateLabel = (day) =>
-  new Date(day + "T12:00:00+04:00")
-    .toLocaleDateString("ru-RU", {
-      timeZone: "Europe/Saratov",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-    .replace(/\s*г\.$/, "");
+  new Date(day + "T12:00:00+04:00").toLocaleDateString("ru-RU", {
+    timeZone: "Europe/Saratov",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency",
   currency: "RUB",
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, panelRef, onClose }) {
+function VenueMenu({ selection, mode, onClose }) {
   const [menus, setMenus] = useState(null);
   const [error, setError] = useState(false);
-  const needsMenu = Boolean(selection && !selection.alternative);
+  const panelRef = useRef(null);
+  const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
+  useLayoutEffect(() => {
+    if (mode === "keyboard") panelRef.current?.focus({ preventScroll: true });
+  }, [mode, selection?.id]);
   useEffect(() => {
-    if (!needsMenu || menus) return;
     const controller = new AbortController();
-    setError(false);
     fetchMenus(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setMenus(data);
-      })
+      .then(setMenus)
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [needsMenu, menus]);
+  }, []);
 
-  const dishes = needsMenu ? menus?.[selection.id] : null;
+  const place = selection?.place;
+  const dishes = selection && !place ? menus?.[selection.id] : null;
   const Icon = (selection && icons[selection.id]) || Utensils;
   return (
     <aside
       id="venue-menu"
-      className={"venue-menu" + (selection ? " is-open" : "")}
+      className={
+        "venue-menu" +
+        (selection ? " is-open" : "") +
+        (pinned ? " is-pinned" : "")
+      }
       ref={panelRef}
+      tabIndex={pinned ? -1 : undefined}
       aria-labelledby="venue-menu-title"
     >
-      <div className="section-title">
-        <Icon size={20} aria-hidden="true" />
-        <h2 id="venue-menu-title">Меню</h2>
-        <button
-          type="button"
-          className="venue-menu-close"
-          aria-label="Закрыть меню"
-          onClick={onClose}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
-      <div aria-live="polite">
-        {!selection ? (
-          <p>Выберите точку на карте.</p>
-        ) : (
-          <>
-            <h3>{selection.name}</h3>
+      <header className="venue-menu-header">
+        <span className="venue-menu-icon">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <p className="venue-eyebrow">
+            {place
+              ? "Альтернатива"
+              : selection
+                ? `СГТУ · ${selection.type}`
+                : "Кампус СГТУ"}
+          </p>
+          <h3 id="venue-menu-title">{selection?.name ?? "Карточка точки"}</h3>
+        </div>
+        {pinned && (
+          <button
+            type="button"
+            className="venue-menu-close"
+            aria-label="Закрыть сведения о точке"
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+      {!selection ? (
+        <div className="venue-menu-empty">
+          <MousePointer2 size={19} aria-hidden="true" />
+          <p>
+            Наведите на метку для краткой информации. Нажмите на метку, чтобы
+            открыть карточку с меню и подробностями.
+          </p>
+        </div>
+      ) : place ? (
+        <section className="venue-menu-card" aria-label="Сведения о заведении">
+          {pinned && (
+            <p>≈ {Math.round(place.distance / 10) * 10} м от кампуса по прямой</p>
+          )}
+          <p>Для этой точки нет данных о загрузке и меню.</p>
+          {pinned && (
+            <a
+              className="venue-map-link"
+              href={place.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Открыть на карте <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          )}
+        </section>
+      ) : (
+        <>
+          {pinned && <VenueStatus point={selection} demo />}
+          <dl className="venue-facts">
+            {[
+              [Clock3, "Часы работы", selection.hours],
+              [MapPin, "Адрес", selection.address],
+              [Utensils, "Особенности", selection.features],
+            ].map(
+              ([FactIcon, title, value]) =>
+                value && (
+                  <div key={title}>
+                    <dt>
+                      <FactIcon size={15} aria-hidden="true" />
+                      {title}
+                    </dt>
+                    <dd>{value}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <section className="venue-menu-card" aria-labelledby="venue-dishes-title">
+            <div className="venue-menu-subhead">
+              <h4 id="venue-dishes-title">Меню</h4>
+              <span>Из архива</span>
+            </div>
             {dishes?.length ? (
-              <>
-                <p>Блюда и цены по архиву учебных чеков.</p>
-                <ul className="venue-dishes">
-                  {dishes.map(({ name, price }) => (
-                    <li key={name}>
-                      <span>{name}</span>
-                      <strong>{rubles.format(price)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <ul className="venue-dishes">
+                {dishes.map(({ name, price }) => (
+                  <li key={name}>
+                    <span>{name}</span>
+                    <strong>{rubles.format(price)}</strong>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p>
-                {selection.alternative || dishes
-                  ? "Для этой точки нет меню."
-                  : error
-                    ? "Не удалось загрузить меню."
+                {error
+                  ? "Не удалось загрузить меню."
+                  : menus
+                    ? "Для этой точки нет меню."
                     : "Загружаем меню…"}
               </p>
             )}
-          </>
-        )}
-      </div>
+          </section>
+        </>
+      )}
     </aside>
   );
 }
@@ -141,7 +204,10 @@ function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
       minutes.map((t) =>
-        evaluate(history, day, t).reduce((sum, p) => sum + (p.count ?? 0), 0),
+        evaluate(history, day, t, true).reduce(
+          (sum, p) => sum + (p.count ?? 0),
+          0,
+        ),
       ),
     [history, day],
   );
@@ -194,7 +260,6 @@ function DemoPanel({
   paused,
   playhead,
   error,
-  onClose,
   panelRef,
   headingRef,
 }) {
@@ -216,12 +281,8 @@ function DemoPanel({
         </h2>
         <span className="demo-label">
           <History size={15} aria-hidden="true" />
-          Исторические данные
+          Архив
         </span>
-        <button type="button" className="demo-close" onClick={onClose}>
-          <X size={14} aria-hidden="true" />
-          Скрыть демо
-        </button>
       </div>
       {ready ? (
         <>
@@ -323,8 +384,7 @@ function DemoPanel({
           {error ? (
             <>
               <Info size={14} aria-hidden="true" />
-              Не удалось загрузить исторические данные. Закройте демо и
-              откройте снова.
+              Не удалось загрузить исторические данные. Обновите страницу.
             </>
           ) : (
             <>
@@ -360,7 +420,6 @@ class ErrorBoundary extends React.Component {
   }
 }
 function App({ onExit }) {
-  const [mode, setMode] = useState("student");
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
   const [day, setDay] = useState("2026-11-20");
@@ -368,19 +427,15 @@ function App({ onExit }) {
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [selectedPlace, setSelectedPlace] = useState(null);
-  const menuSection = useRef(null);
+  const [preview, setPreview] = useState(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
-  const modeToggle = useRef(null);
-  const returnFocus = useRef(false);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
-  const live = useLive(api);
-  const demoMode = mode === "demo";
+  const demoMode = true;
   const ready = Boolean(history && day);
   useEffect(() => {
-    if (!demoMode || history) return;
+    if (history) return;
     const controller = new AbortController();
     let active = true;
     setError(false);
@@ -399,23 +454,7 @@ function App({ onExit }) {
       active = false;
       controller.abort();
     };
-  }, [demoMode, history]);
-  useEffect(() => {
-    if (!demoMode) return;
-    const heading = demoHeading.current;
-    if (heading) heading.focus({ preventScroll: true });
-    demoPanel.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-      block: "start",
-    });
-  }, [demoMode]);
-  useEffect(() => {
-    if (demoMode || !returnFocus.current) return;
-    returnFocus.current = false;
-    modeToggle.current?.focus();
-  }, [demoMode]);
+  }, [history]);
   const peak = useMemo(() => firstPeak(history, day), [history, day]);
   useEffect(() => {
     if (!playing || !demoMode || !ready) return;
@@ -455,23 +494,6 @@ function App({ onExit }) {
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
   }, [playing, demoMode, ready, peak, speed]);
-  function toggleDemo() {
-    if (demoMode) {
-      closeDemo(false);
-      return;
-    }
-    setPlaying(false);
-    setError(false);
-    demoPosition.current = minute;
-    setMode("demo");
-  }
-  function closeDemo(restoreFocus = true) {
-    setPlaying(false);
-    setPaused((p) => p || playing);
-    demoPosition.current = minute;
-    returnFocus.current = restoreFocus;
-    setMode("student");
-  }
   function play() {
     if (!ready) return;
     if (playing) {
@@ -498,24 +520,29 @@ function App({ onExit }) {
     chooseMinute(minute);
     setDay(value);
   }
-  function choosePlace(place) {
-    setSelectedPlace(place);
+  function dismissPreview() {
+    if (preview?.mode === "keyboard")
+      preview.trigger.focus({ preventScroll: true });
+    setPreview(null);
   }
-  const rows = demoMode ? evaluate(history, day, minute) : live.rows;
+  const rows = useMemo(
+    () => evaluate(history, day, minute, true),
+    [history, day, minute],
+  );
+  const detailed =
+    preview && preview.mode !== "hover" && preview.mode !== "focus";
+  const selection = !detailed
+    ? undefined
+    : preview.place
+      ? { id: preview.id, name: preview.place.name, place: preview.place }
+      : rows.find((row) => row.id === preview.id);
   return (
     <>
       <main className="wrap" id="overview">
         <section className="hero">
-          <div>
-            <h1>
-              Обед Рядом
-            </h1>
-            <p>
-              Смотрите загрузку столовых и буфетов кампуса и выбирайте, где
-              пообедать.
-            </p>
-          </div>
-          <div className="hero-side">
+          <div className="hero-copy">
+            <h1>Обед Рядом</h1>
+            <p>Загрузка столовых и буфетов кампуса.</p>
             <button
               type="button"
               className="role-exit"
@@ -525,31 +552,8 @@ function App({ onExit }) {
               <LogOut size={14} aria-hidden="true" />
               <span>Сменить роль</span>
             </button>
-            <button
-              ref={modeToggle}
-              type="button"
-              role="switch"
-              className="mode-toggle"
-              aria-checked={demoMode}
-              aria-controls="demo-panel"
-              onClick={toggleDemo}
-            >
-              Демо
-              <span className="mode-toggle-track" aria-hidden="true" />
-            </button>
-            <img
-              src={import.meta.env.BASE_URL + "logo_small.svg"}
-              alt="СГТУ имени Гагарина Ю. А."
-              className="hero-art"
-            />
           </div>
-        </section>
-        <div
-          className={"demo-wrap" + (demoMode ? " open" : "")}
-          inert={!demoMode}
-          aria-hidden={!demoMode}
-        >
-          <div className="demo-clip">
+          <div className="hero-demo">
             <DemoPanel
               history={history}
               day={day}
@@ -563,44 +567,36 @@ function App({ onExit }) {
               paused={paused}
               playhead={playhead}
               error={error}
-              onClose={() => closeDemo(true)}
               panelRef={demoPanel}
               headingRef={demoHeading}
             />
           </div>
-        </div>
+          <div className="hero-side">
+            <img
+              src={import.meta.env.BASE_URL + "logo_small.svg"}
+              alt="СГТУ имени Гагарина Ю. А."
+              className="hero-art"
+            />
+          </div>
+        </section>
         <section
           className="map-panel panel"
           aria-label="Карта кампуса"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !preview) return;
+            event.preventDefault();
+            dismissPreview();
+          }}
         >
           <div className="map-heading">
             <div className="section-title">
               <MapIcon size={21} />
               <h2>Карта кампуса</h2>
             </div>
-            <div className="map-heading-actions">
-              <span className="approx">
-                <Info size={13} />
-                Расположение примерное
-              </span>
-            </div>
+
           </div>
-          {!demoMode && (!api || live.failed) && (
-            <p className="student-status" role="status">
-              <Info size={13} aria-hidden="true" />
-              {api
-                ? "Источник живых данных недоступен. Показаны точки без оценки загрузки."
-                : "Живые данные не подключены. Показаны точки без оценки загрузки."}
-            </p>
-          )}
           <div className="map-menu-layout">
             <div className="map-column">
-              <CampusMap
-                rows={rows}
-                demo={demoMode}
-                selectedId={selectedPlace?.id}
-                onSelect={choosePlace}
-              />
               <div
                 className="legend"
                 role="group"
@@ -613,11 +609,17 @@ function App({ onExit }) {
                   </span>
                 ))}
               </div>
+              <CampusMap
+                rows={rows}
+                demo
+                preview={preview}
+                setPreview={setPreview}
+              />
             </div>
             <VenueMenu
-              selection={selectedPlace}
-              panelRef={menuSection}
-              onClose={() => setSelectedPlace(null)}
+              selection={selection}
+              mode={preview?.mode}
+              onClose={dismissPreview}
             />
           </div>
         </section>
@@ -628,7 +630,7 @@ function App({ onExit }) {
 function routeFromHash() {
   const route = window.location.hash.replace(/^#\/?/, "");
   if (route === "student") return { role: "student" };
-  const admin = /^admin\/(canteen|entrance|coffee)$/.exec(route);
+  const admin = /^admin\/(canteen|entrance|coffee|buffet2|buffet3)$/.exec(route);
   if (admin) return { role: "admin", point: admin[1] };
   return null;
 }

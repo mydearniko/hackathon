@@ -24,6 +24,12 @@ const ADMIN_FILES = [
   "adjacent_cafes_transactions.csv",
   "cafeteria_production.csv",
   "menu_mapping.csv",
+  "buffet_building_2_transactions.csv",
+  "buffet_building_2_production.csv",
+  "buffet_building_2_menu_mapping.csv",
+  "buffet_building_3_transactions.csv",
+  "buffet_building_3_production.csv",
+  "buffet_building_3_menu_mapping.csv",
 ];
 
 function transactionRows(text, fixedPoint, rows) {
@@ -79,14 +85,10 @@ function transactionRows(text, fixedPoint, rows) {
   }
 }
 
-export function adminDataFromCsv(canteen, cafes, production, mapping) {
-  const transactions = [];
-  transactionRows(canteen, POINTS[0], transactions);
-  transactionRows(cafes, null, transactions);
-
-  const [productionHeader, ...productionRecords] = csvRows(production);
+function parseProduction(text, pointId) {
+  const [productionHeader, ...productionRecords] = csvRows(text);
   const productionIndex = (name) => productionHeader?.indexOf(name) ?? -1;
-  const productionRows = [];
+  const rows = [];
   const pDate = productionIndex("date");
   const pTime = productionIndex("writeoff_time");
   const pDish = productionIndex("dish");
@@ -109,7 +111,8 @@ export function adminDataFromCsv(canteen, cafes, production, mapping) {
       !Number.isFinite(unitCost)
     )
       continue;
-    productionRows.push({
+    rows.push({
+      pointId,
       date,
       writeoffTime: record[pTime]?.trim() ?? "",
       dish,
@@ -118,21 +121,51 @@ export function adminDataFromCsv(canteen, cafes, production, mapping) {
       unitCost,
     });
   }
+  return rows;
+}
 
-  const [mappingHeader, ...mappingRecords] = csvRows(mapping);
+function parseMapping(text) {
+  const [mappingHeader, ...mappingRecords] = csvRows(text);
   const cafeteriaDishIndex = mappingHeader?.indexOf("cafeteria_dish") ?? -1;
   const cafeDishIndex = mappingHeader?.indexOf("cafe_dish") ?? -1;
   if ([cafeteriaDishIndex, cafeDishIndex].includes(-1))
     throw new Error("Проверьте заголовок соответствий меню");
-  const menuMapping = mappingRecords
+  return mappingRecords
     .map((record) => ({
       cafeteriaDish: record[cafeteriaDishIndex]?.trim() ?? "",
       cafeDish: record[cafeDishIndex]?.trim() ?? "",
     }))
     .filter((row) => row.cafeteriaDish && row.cafeDish);
+}
+
+export function adminDataFromCsv(
+  canteen,
+  cafes,
+  production,
+  mapping,
+  extras = [],
+) {
+  const transactions = [];
+  transactionRows(canteen, POINTS[0], transactions);
+  transactionRows(cafes, null, transactions);
+  for (const extra of extras)
+    transactionRows(extra.transactions, null, transactions);
+
+  const productionRows = parseProduction(production, POINTS[0].id);
+  const menuMappings = { [POINTS[0].id]: parseMapping(mapping) };
+  for (const extra of extras) {
+    productionRows.push(...parseProduction(extra.production, extra.pointId));
+    menuMappings[extra.pointId] = parseMapping(extra.mapping);
+  }
 
   const dates = [...new Set(transactions.map((row) => row.date))].sort();
-  return { transactions, production: productionRows, menuMapping, dates };
+  return {
+    transactions,
+    production: productionRows,
+    menuMapping: menuMappings[POINTS[0].id],
+    menuMappings,
+    dates,
+  };
 }
 
 export async function fetchAdminData(signal) {
@@ -145,7 +178,32 @@ export async function fetchAdminData(signal) {
       return response.text();
     }),
   );
-  return adminDataFromCsv(...texts);
+  const [
+    canteen,
+    cafes,
+    production,
+    mapping,
+    buffet2Transactions,
+    buffet2Production,
+    buffet2Mapping,
+    buffet3Transactions,
+    buffet3Production,
+    buffet3Mapping,
+  ] = texts;
+  return adminDataFromCsv(canteen, cafes, production, mapping, [
+    {
+      pointId: "buffet2",
+      transactions: buffet2Transactions,
+      production: buffet2Production,
+      mapping: buffet2Mapping,
+    },
+    {
+      pointId: "buffet3",
+      transactions: buffet3Transactions,
+      production: buffet3Production,
+      mapping: buffet3Mapping,
+    },
+  ]);
 }
 
 export function adminStats(data, pointId, date) {
@@ -185,9 +243,9 @@ export function adminStats(data, pointId, date) {
     daily.set(row.date, item);
   }
 
-  const production = pointId === "canteen"
-    ? data.production.filter((row) => row.date === date)
-    : [];
+  const production = data.production.filter(
+    (row) => row.pointId === pointId && row.date === date,
+  );
   const prepared = production.reduce((sum, row) => sum + row.prepared, 0);
   const writtenOff = production.reduce((sum, row) => sum + row.writtenOff, 0);
   const wasteCost = production.reduce(
@@ -219,6 +277,6 @@ export function adminStats(data, pointId, date) {
     writtenOff,
     wasteCost,
     writeoffRate: prepared ? writtenOff / prepared : 0,
-    menuMapping: data.menuMapping,
+    menuMapping: data.menuMappings?.[pointId] ?? data.menuMapping,
   };
 }

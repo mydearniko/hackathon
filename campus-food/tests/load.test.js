@@ -17,14 +17,33 @@ const source = (name) =>
 const archive = historyFromCsv(
   source("cafeteria_transactions"),
   source("adjacent_cafes_transactions"),
+  source("buffet_building_2_transactions"),
+  source("buffet_building_3_transactions"),
 );
 
 test("три состояния в архиве и пик для воспроизведения", () => {
-  const states = (t) => evaluate(archive, "2026-11-20", t).map((p) => p.status);
+  const states = (t) =>
+    evaluate(archive, "2026-11-20", t)
+      .map((p) => p.status)
+      .slice(0, 3);
   assert.deepEqual(states(725), ["free", "moderate", "high"]);
   assert.deepEqual(states(780), ["high", "high", "high"]);
   assert.deepEqual(states(655), ["unknown", "free", "moderate"]);
   assert.equal(firstPeak(archive, "2026-11-20"), 780);
+});
+test("буфеты 2 и 3 корпусов читаются из своих CSV", () => {
+  const buffetArchive = historyFromCsv(
+    source("cafeteria_transactions"),
+    source("adjacent_cafes_transactions"),
+    source("buffet_building_2_transactions"),
+    source("buffet_building_3_transactions"),
+  );
+  const rows = evaluate(buffetArchive, "2026-11-09", 765);
+  const buffet2 = rows.find((p) => p.id === "buffet2");
+  const buffet3 = rows.find((p) => p.id === "buffet3");
+  assert.equal(buffet2.status, "high");
+  assert.equal(buffet3.status, "high");
+  assert.ok(buffet2.count > 0 && buffet3.count > 0);
 });
 test("каждый чек один раз, окно открыто слева, одинаковые ID в разных кафе независимы", () => {
   const header = "receipt_id,datetime,dish\n";
@@ -47,7 +66,9 @@ test("каждый чек один раз, окно открыто слева, �
     "12:15:00,Кофейня в корпусе Б";
   const history = historyFromCsv(cafeteria, cafes);
   assert.deepEqual(
-    evaluate(history, "2026-11-20", 735).map((p) => p.count),
+    evaluate(history, "2026-11-20", 735)
+      .map((p) => p.count)
+      .slice(0, 3),
     [2, 1, 1],
   );
   assert.ok(
@@ -72,13 +93,15 @@ test("API проверяет свежесть отдельно, игнориру
     ],
   };
   assert.deepEqual(
-    liveRows(payload, now).map((p) => p.status),
+    liveRows(payload, now)
+      .map((p) => p.status)
+      .slice(0, 3),
     ["high", "unknown", "unknown"],
   );
   assert.ok(
-    liveRows({ points: [rec("canteen", 0), rec("canteen", 0)] }, now).every(
-      (p) => p.status === "unknown",
-    ),
+    liveRows({ points: [rec("canteen", 0), rec("canteen", 0)] }, now)
+      .slice(0, 3)
+      .every((p) => p.status === "unknown"),
   );
   assert.ok(liveRows(null, now).every((p) => p.status === "unknown"));
 });
