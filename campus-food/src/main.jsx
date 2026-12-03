@@ -522,7 +522,11 @@ function App() {
             </h1>
             <p>Выберите, где пообедать, по загрузке точек на карте.</p>
           </div>
-          <img src={import.meta.env.BASE_URL + "lunch.jpg"} alt="" className="hero-art" />
+          <img
+            src={import.meta.env.BASE_URL + "logo_small.svg"}
+            alt="СГТУ имени Гагарина Ю. А."
+            className="hero-art"
+          />
         </section>
         <div
           className={"demo-wrap" + (demoMode ? " open" : "")}

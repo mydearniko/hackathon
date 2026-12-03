@@ -136,9 +136,8 @@ button:disabled {
   line-height: 1.5;
 }
 .hero-art {
-  width: clamp(235px, 26vw, 385px);
+  width: clamp(150px, 18vw, 240px);
   height: auto;
-  mix-blend-mode: multiply;
   margin-right: 12px;
 }
 .panel {
@@ -948,7 +947,7 @@ h2 {
 }
 @media (max-width: 800px) {
   .hero-art {
-    width: 25vw;
+    width: 20vw;
   }
   .hero h1 {
     font-size: 39px;
@@ -1000,9 +999,8 @@ h2 {
     max-width: 285px;
   }
   .hero-art {
-    width: 20%;
+    width: 64px;
     margin: 0;
-    max-height: 58px;
   }
   .map-heading {
     min-height: 47px;
@@ -1311,17 +1309,7 @@ h2 {
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
-.hero-art {
-  filter: brightness(1.055);
-}
 @media (max-width: 620px) {
-  .hero-art {
-    width: 63px;
-    height: 63px;
-    max-height: none;
-    object-fit: cover;
-    object-position: 100% 50%;
-  }
   .badge {
     font-size: 12px;
   }
