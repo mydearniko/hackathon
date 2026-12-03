@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BRAND_TAGLINE, BrandName } from "./brand.jsx";
 import "./entry.css";
 
 export default function EntryScreen({ onEnter }) {
@@ -13,14 +14,14 @@ export default function EntryScreen({ onEnter }) {
     <main className="entry-page">
       <header className="entry-header">
         <div className="entry-header-inner">
-          <a className="entry-brand" href="#/" aria-label="Кампус Еда, на главную">
+          <a className="entry-brand" href="#/" aria-label="ОбедРядом, на главную">
             <img
               src={import.meta.env.BASE_URL + "logo_small.svg"}
               alt="СГТУ имени Гагарина Ю. А."
             />
-            <span>
-              Кампус Еда
-              <small>Сервис питания</small>
+            <span className="entry-wordmark">
+              <BrandName />
+              <small>{BRAND_TAGLINE}</small>
             </span>
           </a>
           <p className="entry-header-note">
@@ -37,7 +38,6 @@ export default function EntryScreen({ onEnter }) {
           aria-labelledby="entry-title"
         >
           <div className="entry-form-head">
-            <p className="entry-kicker">Сервис питания кампуса</p>
             <h1 id="entry-title">Вход</h1>
             <p>Выберите роль, чтобы продолжить.</p>
           </div>
@@ -58,7 +58,7 @@ export default function EntryScreen({ onEnter }) {
               />
               <span>
                 <strong>Студент</strong>
-                <small>Карта загрузки, меню и демо с чеками</small>
+                <small>Места поблизости, меню и загрузка заведений</small>
               </span>
             </label>
             <label

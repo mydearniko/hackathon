@@ -16,7 +16,7 @@ import {
 import geography from "./data/geography.json";
 import { STATUS } from "./load.js";
 import { VenueStatus } from "./venue-status.jsx";
-import { pinGlyph } from "./pin-glyph.js";
+import { VenueIcon } from "./venue-icon.jsx";
 import { createCampusScene } from "./terrain-scene.js";
 import "./map-3d.css";
 
@@ -452,7 +452,7 @@ export default function CampusMap3D({
         className="map-3d-canvas"
         tabIndex={0}
         role="application"
-        aria-label="Интерактивная 3D-карта кампуса. Стрелки — сдвиг, плюс и минус — масштаб, квадратные скобки — поворот, Home — сброс вида."
+        aria-label="Интерактивная 3D-карта. Стрелки — сдвиг, плюс и минус — масштаб, квадратные скобки — поворот, Home — сброс вида."
         onPointerDown={pointerStart}
         onPointerMove={pointerMove}
         onPointerUp={pointerEnd}
@@ -480,7 +480,7 @@ export default function CampusMap3D({
               }
               aria-label={
                 item.alt
-                  ? label + ", альтернатива"
+                  ? label + ", " + STATUS.unknown
                   : label + ", " + STATUS[item.point.status]
               }
               onPointerEnter={(event) => {
@@ -527,16 +527,13 @@ export default function CampusMap3D({
                 className={
                   "pin-content" +
                   (item.alt
-                    ? " alt pin-alt"
+                    ? " unknown"
                     : " " + item.point.status + " pin-" + item.point.id)
                 }
               >
-                <span
-                  className="pin-symbol"
-                  dangerouslySetInnerHTML={{
-                    __html: pinGlyph(item.alt ? "alt" : item.point.id),
-                  }}
-                />
+                <span className="pin-symbol">
+                  <VenueIcon venue={item.place ?? item.point} />
+                </span>
                 <span className="pin-label">{label}</span>
               </span>
             </button>
@@ -550,7 +547,7 @@ export default function CampusMap3D({
           </strong>
           {popupItem.alt ? (
             <small>
-              ≈ {Math.round(popupItem.place.distance / 10) * 10} м от кампуса
+              ≈ {Math.round(popupItem.place.distance / 10) * 10} м от СГТУ
               по прямой
             </small>
           ) : (

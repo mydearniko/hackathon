@@ -3,8 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
   Utensils,
-  UtensilsCrossed,
-  Croissant,
   Info,
   MousePointer2,
   SlidersHorizontal,
@@ -14,10 +12,8 @@ import {
   Play,
   Pause,
   Repeat2,
-  History,
   Map as MapIcon,
   MapPin,
-  LogOut,
   X,
 } from "lucide-react";
 import {
@@ -34,18 +30,13 @@ import {
 import { log, installLogging } from "./logger.js";
 import { CampusMap } from "./map.jsx";
 import { VenueStatus } from "./venue-status.jsx";
+import { VenueIcon } from "./venue-icon.jsx";
+import { BRAND_TAGLINE, BrandName, RoleButton } from "./brand.jsx";
 import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
-const icons = {
-  canteen: UtensilsCrossed,
-  entrance: Croissant,
-  coffee: UtensilsCrossed,
-  buffet2: Croissant,
-  buffet3: Croissant,
-};
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
 const DEMO_PEAK_STEP_MS = 1700;
@@ -87,7 +78,6 @@ function VenueMenu({ selection, mode, onClose }) {
 
   const place = selection?.place;
   const dishes = selection && !place ? menus?.[selection.id] : null;
-  const Icon = (selection && icons[selection.id]) || Utensils;
   return (
     <aside
       id="venue-menu"
@@ -102,7 +92,7 @@ function VenueMenu({ selection, mode, onClose }) {
     >
       <header className="venue-menu-header">
         <span className="venue-menu-icon">
-          <Icon size={20} aria-hidden="true" />
+          <VenueIcon venue={place ?? selection} size={22} />
         </span>
         <div>
           <p className="venue-eyebrow">
@@ -110,9 +100,9 @@ function VenueMenu({ selection, mode, onClose }) {
               ? "Альтернатива"
               : selection
                 ? `СГТУ · ${selection.type}`
-                : "Кампус СГТУ"}
+                : "СГТУ"}
           </p>
-          <h3 id="venue-menu-title">{selection?.name ?? "Карточка точки"}</h3>
+          <h3 id="venue-menu-title">{selection?.name ?? "О заведении"}</h3>
         </div>
         {pinned && (
           <button
@@ -128,15 +118,12 @@ function VenueMenu({ selection, mode, onClose }) {
       {!selection ? (
         <div className="venue-menu-empty">
           <MousePointer2 size={19} aria-hidden="true" />
-          <p>
-            Наведите на метку для краткой информации. Нажмите на метку, чтобы
-            открыть карточку с меню и подробностями.
-          </p>
+          <p>Выберите метку на карте, чтобы посмотреть меню и подробности.</p>
         </div>
       ) : place ? (
         <section className="venue-menu-card" aria-label="Сведения о заведении">
           {pinned && (
-            <p>≈ {Math.round(place.distance / 10) * 10} м от кампуса по прямой</p>
+            <p>≈ {Math.round(place.distance / 10) * 10} м от СГТУ по прямой</p>
           )}
           <p>Для этой точки нет данных о загрузке и меню.</p>
           {pinned && (
@@ -248,6 +235,8 @@ function Timeline({ history, day, minute, playhead, change }) {
   );
 }
 function DemoPanel({
+  open,
+  onToggle,
   history,
   day,
   minute,
@@ -260,140 +249,157 @@ function DemoPanel({
   paused,
   playhead,
   error,
-  panelRef,
-  headingRef,
 }) {
   const dates = Object.keys(history?.days ?? {}).sort();
   const ready = Boolean(history && day);
   return (
-    <section
-      className="panel demo-panel"
-      id="demo-panel"
-      ref={panelRef}
-      aria-labelledby="demo-title"
-    >
+    <section className="panel demo-panel" aria-labelledby="demo-title">
       <div className="demo-heading">
-        <span className="square">
-          <SlidersHorizontal size={20} aria-hidden="true" />
+        <span className="square" aria-hidden="true">
+          <SlidersHorizontal size={18} />
         </span>
-        <h2 id="demo-title" ref={headingRef} tabIndex={-1}>
-          Демо
-        </h2>
-        <span className="demo-label">
-          <History size={15} aria-hidden="true" />
-          Архив
-        </span>
+        <div className="demo-title">
+          <h2 id="demo-title">Демонстрационный режим</h2>
+          <p id="demo-description">Просмотр исторических данных</p>
+        </div>
+        <button
+          type="button"
+          className="demo-switch"
+          role="switch"
+          aria-checked={open}
+          aria-controls="demo-controls"
+          aria-labelledby="demo-title"
+          aria-describedby="demo-description"
+          onClick={onToggle}
+        >
+          <span aria-hidden="true" />
+        </button>
       </div>
-      {ready ? (
-        <>
-          <div className="inputs">
-            <label>
-              Дата
-              <div className="select-box">
-                <CalendarDays aria-hidden="true" />
-                <select
-                  aria-label="Дата"
-                  value={day}
-                  onChange={(e) => setDay(e.target.value)}
-                >
-                  {dates.map((v) => (
-                    <option key={v} value={v}>
-                      {dateLabel(v)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown aria-hidden="true" />
-              </div>
-            </label>
-            <label>
-              Время
-              <div className="select-box">
-                <Clock3 aria-hidden="true" />
-                <select
-                  aria-label="Время"
-                  value={minute}
-                  onChange={(e) => setMinute(+e.target.value)}
-                >
-                  {minutes.map((v) => (
-                    <option key={v} value={v}>
-                      {clock(v)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown aria-hidden="true" />
-              </div>
-            </label>
+      <div
+        className="demo-reveal"
+        data-open={open}
+        id="demo-controls"
+        inert={!open}
+        aria-hidden={!open}
+      >
+        <div className="demo-reveal-inner">
+          <div className="demo-content">
+            {ready ? (
+                <>
+                  <div className="inputs">
+                    <label>
+                      Дата
+                      <div className="select-box">
+                        <CalendarDays aria-hidden="true" />
+                        <select
+                          aria-label="Дата"
+                          value={day}
+                          onChange={(e) => setDay(e.target.value)}
+                        >
+                          {dates.map((v) => (
+                            <option key={v} value={v}>
+                              {dateLabel(v)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown aria-hidden="true" />
+                      </div>
+                    </label>
+                    <label>
+                      Время
+                      <div className="select-box">
+                        <Clock3 aria-hidden="true" />
+                        <select
+                          aria-label="Время"
+                          value={minute}
+                          onChange={(e) => setMinute(+e.target.value)}
+                        >
+                          {minutes.map((v) => (
+                            <option key={v} value={v}>
+                              {clock(v)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown aria-hidden="true" />
+                      </div>
+                    </label>
+                  </div>
+                  <div className="demo-chart">
+                    <div className="chart-label">
+                      <span>Поток чеков</span>
+                      <span>За день</span>
+                    </div>
+                    <Timeline
+                      history={history}
+                      day={day}
+                      minute={minute}
+                      playhead={playhead}
+                      change={setMinute}
+                    />
+                  </div>
+                  <div className="demo-playback">
+                    <label className="demo-speed">
+                      <span>Скорость</span>
+                      <div className="select-box">
+                  <select
+                    value={speed}
+                    onChange={(e) => setSpeed(Number(e.target.value))}
+                  >
+                          <option value="0.5">0,5×</option>
+                          <option value="1">1×</option>
+                          <option value="1.5">1,5×</option>
+                          <option value="2">2×</option>
+                        </select>
+                        <ChevronDown aria-hidden="true" />
+                      </div>
+                    </label>
+                    <button type="button" className="play" onClick={onPlay}>
+                      <span className="play-icon" aria-hidden="true">
+                        <Pause
+                          className={playing ? "is-on" : ""}
+                          size={17}
+                          fill="currentColor"
+                        />
+                        <Play
+                          className={playing ? "" : "is-on"}
+                          size={16}
+                          fill="currentColor"
+                        />
+                      </span>
+                      {playing
+                        ? "Пауза"
+                        : paused
+                          ? "Продолжить воспроизведение"
+                          : "Запустить демо"}
+                    </button>
+                    <p className={playing ? "step loop active" : "step loop"}>
+                      <Repeat2 size={15} aria-hidden="true" />
+                      {paused ? "На паузе" : "По кругу"}
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {clock(START)}–{clock(END)}
+                      </span>
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <p className="step" role="status">
+                  {error ? (
+                    <>
+                      <Info size={14} aria-hidden="true" />
+                      Не удалось загрузить исторические данные. Обновите страницу.
+                    </>
+                  ) : (
+                    <>
+                      <Clock3 size={14} aria-hidden="true" />
+                      Загружаем исторические данные…
+                    </>
+                  )}
+                </p>
+            )}
           </div>
-          <div className="demo-chart">
-            <div className="chart-label">
-              <span>Поток чеков</span>
-              <span>За день</span>
-            </div>
-            <Timeline
-              history={history}
-              day={day}
-              minute={minute}
-              playhead={playhead}
-              change={setMinute}
-            />
-          </div>
-          <div className="demo-playback">
-            <label className="demo-speed">
-              <span>Скорость</span>
-              <div className="select-box">
-                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                  <option value="0.5">0,5×</option>
-                  <option value="1">1×</option>
-                  <option value="1.5">1,5×</option>
-                  <option value="2">2×</option>
-                </select>
-                <ChevronDown aria-hidden="true" />
-              </div>
-            </label>
-            <button type="button" className="play" onClick={onPlay}>
-              <span className="play-icon" aria-hidden="true">
-                <Pause
-                  className={playing ? "is-on" : ""}
-                  size={17}
-                  fill="currentColor"
-                />
-                <Play
-                  className={playing ? "" : "is-on"}
-                  size={16}
-                  fill="currentColor"
-                />
-              </span>
-              {playing
-                ? "Пауза"
-                : paused
-                  ? "Продолжить воспроизведение"
-                  : "Запустить демо"}
-            </button>
-            <p className={playing ? "step loop active" : "step loop"}>
-              <Repeat2 size={15} aria-hidden="true" />
-              {paused ? "На паузе" : "По кругу"}
-              <span aria-hidden="true">·</span>
-              <span>
-                {clock(START)}–{clock(END)}
-              </span>
-            </p>
-          </div>
-        </>
-      ) : (
-        <p className="step" role="status">
-          {error ? (
-            <>
-              <Info size={14} aria-hidden="true" />
-              Не удалось загрузить исторические данные. Обновите страницу.
-            </>
-          ) : (
-            <>
-              <Clock3 size={14} aria-hidden="true" />
-              Загружаем исторические данные…
-            </>
-          )}
-        </p>
-      )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -425,14 +431,12 @@ function App({ onExit }) {
   const [day, setDay] = useState("2026-11-20");
   const [minute, setMinute] = useState(INITIAL_MINUTE);
   const [speed, setSpeed] = useState(1);
+  const [demoMode, setDemoMode] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [preview, setPreview] = useState(null);
-  const demoPanel = useRef(null);
-  const demoHeading = useRef(null);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
-  const demoMode = true;
   const ready = Boolean(history && day);
   useEffect(() => {
     if (history) return;
@@ -495,7 +499,7 @@ function App({ onExit }) {
     return () => cancelAnimationFrame(frame);
   }, [playing, demoMode, ready, peak, speed]);
   function play() {
-    if (!ready) return;
+    if (!ready || !demoMode) return;
     if (playing) {
       setPlaying(false);
       setPaused(true);
@@ -508,6 +512,10 @@ function App({ onExit }) {
     if (playhead.current) playhead.current.style.left = timelineOffset(minute);
     setPlaying(true);
     setPaused(false);
+  }
+  function toggleDemo() {
+    if (demoMode && playing) play();
+    setDemoMode(!demoMode);
   }
   function chooseMinute(value) {
     setPlaying(false);
@@ -537,94 +545,86 @@ function App({ onExit }) {
       ? { id: preview.id, name: preview.place.name, place: preview.place }
       : rows.find((row) => row.id === preview.id);
   return (
-    <>
-      <main className="wrap" id="overview">
-        <section className="hero">
-          <div className="hero-copy">
-            <h1>Обед Рядом</h1>
-            <p>Загрузка столовых и буфетов кампуса.</p>
-            <button
-              type="button"
-              className="role-exit"
-              onClick={onExit}
-              aria-label="Сменить роль"
+    <main className="wrap" id="overview">
+      <header className="hero">
+        <div className="hero-copy">
+          <h1><BrandName /></h1>
+          <p>{BRAND_TAGLINE}</p>
+        </div>
+        <img
+          src={import.meta.env.BASE_URL + "logo_small.svg"}
+          alt="СГТУ имени Гагарина Ю. А."
+          className="hero-art"
+        />
+        <RoleButton onClick={onExit} />
+      </header>
+      <section
+        className="map-panel panel"
+        aria-labelledby="map-title"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !preview) return;
+          event.preventDefault();
+          dismissPreview();
+        }}
+      >
+        <div className="map-heading">
+          <div className="section-title">
+            <MapIcon size={21} aria-hidden="true" />
+            <h2 id="map-title">Места поблизости</h2>
+          </div>
+          {ready && (
+            <p className="map-snapshot">
+              Архив <time dateTime={day + "T" + clock(minute) + ":00+04:00"}>
+                {dateLabel(day)}, {clock(minute)}
+              </time>
+            </p>
+          )}
+        </div>
+        <div className="map-menu-layout">
+          <div className="map-column">
+            <div
+              className="legend"
+              role="group"
+              aria-label="Условные обозначения"
             >
-              <LogOut size={14} aria-hidden="true" />
-              <span>Сменить роль</span>
-            </button>
-          </div>
-          <div className="hero-demo">
-            <DemoPanel
-              history={history}
-              day={day}
-              minute={minute}
-              setDay={chooseDay}
-              setMinute={chooseMinute}
-              speed={speed}
-              setSpeed={setSpeed}
-              onPlay={play}
-              playing={playing}
-              paused={paused}
-              playhead={playhead}
-              error={error}
-              panelRef={demoPanel}
-              headingRef={demoHeading}
-            />
-          </div>
-          <div className="hero-side">
-            <img
-              src={import.meta.env.BASE_URL + "logo_small.svg"}
-              alt="СГТУ имени Гагарина Ю. А."
-              className="hero-art"
-            />
-          </div>
-        </section>
-        <section
-          className="map-panel panel"
-          aria-label="Карта кампуса"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !preview) return;
-            event.preventDefault();
-            dismissPreview();
-          }}
-        >
-          <div className="map-heading">
-            <div className="section-title">
-              <MapIcon size={21} />
-              <h2>Карта кампуса</h2>
+              {Object.entries(STATUS).map(([key, v]) => (
+                <span className={key} key={key}>
+                  <i aria-hidden="true" />
+                  {v}
+                </span>
+              ))}
             </div>
-
-          </div>
-          <div className="map-menu-layout">
-            <div className="map-column">
-              <div
-                className="legend"
-                role="group"
-                aria-label="Условные обозначения"
-              >
-                {Object.entries(STATUS).map(([key, v]) => (
-                  <span className={key} key={key}>
-                    <i aria-hidden="true" />
-                    {v}
-                  </span>
-                ))}
-              </div>
-              <CampusMap
-                rows={rows}
-                demo
-                preview={preview}
-                setPreview={setPreview}
-              />
-            </div>
-            <VenueMenu
-              selection={selection}
-              mode={preview?.mode}
-              onClose={dismissPreview}
+            <CampusMap
+              rows={rows}
+              demo
+              preview={preview}
+              setPreview={setPreview}
             />
           </div>
-        </section>
-      </main>
-    </>
+          <VenueMenu
+            selection={selection}
+            mode={preview?.mode}
+            onClose={dismissPreview}
+          />
+        </div>
+      </section>
+      <DemoPanel
+        open={demoMode}
+        onToggle={toggleDemo}
+        history={history}
+        day={day}
+        minute={minute}
+        setDay={chooseDay}
+        setMinute={chooseMinute}
+        speed={speed}
+        setSpeed={setSpeed}
+        onPlay={play}
+        playing={playing}
+        paused={paused}
+        playhead={playhead}
+        error={error}
+      />
+    </main>
   );
 }
 function routeFromHash() {

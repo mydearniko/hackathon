@@ -3,13 +3,13 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: #f4f2ec;
-  color: #26322b;
+  background: #F5F7F5;
+  color: var(--ink);
 }
 .entry-header {
   flex: none;
-  border-bottom: 1px solid #d9d5ca;
-  background: #faf9f5;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
 }
 .entry-header-inner {
   width: min(1120px, calc(100% - 48px));
@@ -24,36 +24,34 @@
   display: inline-flex;
   align-items: center;
   gap: 13px;
-  color: #26322b;
   text-decoration: none;
 }
 .entry-brand img {
-  width: 128px;
+  width: 96px;
   height: auto;
 }
-.entry-brand > span {
+.entry-wordmark {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 14px;
-  font-weight: 680;
+  font-size: 24px;
   line-height: 1.1;
 }
 .entry-brand small {
-  color: #7a8178;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 500;
 }
 .entry-header-note {
   margin: 0;
-  color: #5f665f;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.4;
   text-align: right;
 }
 .entry-header-note span {
   display: block;
-  color: #8a8f87;
+  color: var(--muted);
 }
 .entry-main {
   flex: 1;
@@ -65,23 +63,16 @@
 .entry-form {
   width: min(100%, 404px);
   padding: 28px 28px 24px;
-  border: 1px solid #d6d3c8;
-  border-radius: 3px;
-  background: #fffefb;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
 }
 .entry-form-head {
   margin-bottom: 22px;
 }
-.entry-kicker {
-  margin: 0 0 7px;
-  color: #747b72;
-  font-size: 10.5px;
-  font-weight: 620;
-  letter-spacing: 0.035em;
-}
 .entry-form-head h1 {
   margin: 0;
-  color: #1f2f26;
+  color: var(--ink);
   font-size: 31px;
   font-weight: 680;
   line-height: 1.08;
@@ -89,7 +80,7 @@
 }
 .entry-form-head > p:last-child {
   margin: 8px 0 0;
-  color: #7a8279;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -116,25 +107,24 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px 13px;
-  border: 1px solid #ddd9ce;
-  border-radius: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
   background: #fff;
   cursor: pointer;
 }
 .entry-role:hover {
   border-color: #b8c3b6;
-  background: #fbfcf8;
+  background: #F5F7F5;
 }
 .entry-role.is-selected {
-  border-color: #52735b;
-  background: #f5f8f2;
-  box-shadow: inset 3px 0 0 #52735b;
+  border-color: var(--accent);
+  background: var(--accent-tint);
 }
 .entry-role input {
   width: 15px;
   height: 15px;
   margin: 2px 0 0;
-  accent-color: #3d654b;
+  accent-color: var(--forest);
   flex: none;
 }
 .entry-role span {
@@ -142,13 +132,13 @@
   gap: 2px;
 }
 .entry-role strong {
-  color: #2b3a2f;
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 650;
   line-height: 1.25;
 }
 .entry-role small {
-  color: #7d857c;
+  color: var(--muted);
   font-size: 10.5px;
   line-height: 1.35;
 }
@@ -156,24 +146,24 @@
   width: 100%;
   min-height: 40px;
   margin-top: 18px;
-  border: 1px solid #2e4f3b;
-  border-radius: 3px;
-  background: #315640;
+  border: 1px solid var(--forest);
+  border-radius: 9px;
+  background: var(--forest);
   color: #fff;
   font-size: 12.5px;
   font-weight: 620;
 }
 .entry-submit:hover {
-  background: #264633;
+  background: #235d56;
 }
 .entry-submit:active {
-  background: #1f3b2b;
+  background: #1b514b;
 }
 .entry-form-note {
   margin: 14px 0 0;
   padding-top: 12px;
-  border-top: 1px solid #ece9e1;
-  color: #898f87;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -185,8 +175,8 @@
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  border-top: 1px solid #ddd9cf;
-  color: #8b9088;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 10px;
 }
 @media (max-width: 780px) {
@@ -198,7 +188,7 @@
     min-height: 64px;
   }
   .entry-brand img {
-    width: 112px;
+    width: 82px;
   }
   .entry-header-note {
     display: none;
@@ -221,10 +211,10 @@
     width: calc(100% - 28px);
   }
   .entry-brand img {
-    width: 102px;
+    width: 66px;
   }
-  .entry-brand > span {
-    font-size: 13px;
+  .entry-wordmark {
+    font-size: 21px;
   }
   .entry-form-head h1 {
     font-size: 28px;

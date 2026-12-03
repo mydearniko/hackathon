@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, Database, RefreshCw, Store } from "lucide-react";
+import { ChevronDown, Database, RefreshCw } from "lucide-react";
 import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
 import { POINTS } from "./load.js";
+import { BrandName, RoleButton } from "./brand.jsx";
 import "./admin.css";
 
 const calendar = new Intl.DateTimeFormat("ru-RU", {
@@ -272,21 +273,17 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
     <main className="admin-page">
       <header className="admin-header">
         <div className="admin-header-inner">
-          <button type="button" className="admin-back" onClick={onExit}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            На вход
-          </button>
           <div className="admin-brand">
             <img
               src={import.meta.env.BASE_URL + "logo_small.svg"}
               alt="СГТУ имени Гагарина Ю. А."
             />
-            <span>Кампус Еда · Кабинет заведения</span>
+            <div>
+              <BrandName />
+              <small>Кабинет заведения</small>
+            </div>
           </div>
-          <span className="admin-role-badge">
-            <Store size={13} aria-hidden="true" />
-            Администратор
-          </span>
+          <RoleButton onClick={onExit} />
         </div>
       </header>
 

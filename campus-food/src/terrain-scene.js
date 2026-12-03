@@ -680,7 +680,7 @@ function buildFeatures(elev) {
     areas.push(areaFeature);
     if (kind === "campus" && (!campusLabel || area > campusLabel.area)) {
       campusLabel = {
-        text: "Кампус СГТУ",
+        text: "Территория СГТУ",
         x: areaFeature.centroid.x,
         y: areaFeature.centroid.y,
         z: elevationAtWorld(elev, areaFeature.centroid.x, areaFeature.centroid.y),
