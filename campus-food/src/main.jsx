@@ -33,6 +33,7 @@ import {
   firstPeak,
 } from "./load.js";
 import { useLive } from "./useLive.js";
+import { log, installLogging } from "./logger.js";
 import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
@@ -283,6 +284,28 @@ function Nearby() {
     </section>
   );
 }
+class ErrorBoundary extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    log.error("Ошибка интерфейса: " + error.message, {
+      stack: error.stack,
+      componentStack: info.componentStack,
+    });
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="fatal panel" role="alert">
+        <h1>Что-то пошло не так</h1>
+        <p>Ошибка записана в журнал. Обновите страницу, чтобы продолжить.</p>
+        <button onClick={() => window.location.reload()}>Перезагрузить</button>
+      </div>
+    );
+  }
+}
 function App() {
   const [history, setHistory] = useState(null),
     [error, setError] = useState(false);
@@ -513,4 +536,9 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+installLogging();
+createRoot(document.getElementById("root")).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+);
