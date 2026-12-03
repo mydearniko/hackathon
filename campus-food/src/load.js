@@ -1,7 +1,17 @@
 export const POINTS = [
-  { id: "canteen", name: "Столовая", type: "Горячие обеды" },
-  { id: "entrance", name: "Кафе у входа", type: "Кафе" },
-  { id: "coffee", name: "Кофейня в корпусе Б", type: "Кофейня" },
+  { id: "canteen", name: "Столовая 1 корпуса", type: "Столовая" },
+  {
+    id: "entrance",
+    name: "Буфет 5 корпуса",
+    type: "Буфет",
+    csvName: "Кафе у входа",
+  },
+  {
+    id: "coffee",
+    name: "Столовая 25 корпуса",
+    type: "Столовая",
+    csvName: "Кофейня в корпусе Б",
+  },
 ];
 export const STATUS = {
   free: "Свободно",
@@ -63,7 +73,7 @@ function readFile(text, cafeteria, days) {
     );
     const point = cafeteria
       ? POINTS[0]
-      : POINTS.find((p) => p.name === record[locIndex]);
+      : POINTS.find((p) => (p.csvName ?? p.name) === record[locIndex]);
     if (!id || !stamp || !point) continue;
     const [, day, hour, minute] = stamp;
     const t = Number(hour) * 60 + Number(minute);

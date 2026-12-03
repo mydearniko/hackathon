@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   Utensils,
   UtensilsCrossed,
-  Coffee,
   Sandwich,
   Info,
   SlidersHorizontal,
@@ -37,7 +36,11 @@ const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
-const icons = { canteen: UtensilsCrossed, entrance: Sandwich, coffee: Coffee };
+const icons = {
+  canteen: UtensilsCrossed,
+  entrance: Sandwich,
+  coffee: UtensilsCrossed,
+};
 const api = import.meta.env.VITE_LIVE_API_URL?.trim();
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;

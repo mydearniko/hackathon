@@ -46,7 +46,9 @@ function transactionRows(text, fixedPoint, rows) {
     const stamp = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):\d{2}$/.exec(
       record[timeIndex] ?? "",
     );
-    const point = fixedPoint ?? POINTS.find((p) => p.name === record[locationIndex]);
+    const point =
+      fixedPoint ??
+      POINTS.find((p) => (p.csvName ?? p.name) === record[locationIndex]);
     const dish = record[dishIndex]?.trim();
     const quantity = Number(record[quantityIndex]);
     const price = Number(record[priceIndex]);
