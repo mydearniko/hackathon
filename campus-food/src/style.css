@@ -297,10 +297,10 @@ h2 {
   min-height: 0;
   width: 100%;
   isolation: isolate;
-  border: 1px solid #dde4d8;
+  border: 1px solid #d3dee2;
   border-radius: 12px;
   overflow: hidden;
-  background: #eaf0e4;
+  background: #dfe9e4;
 }
 .venue-menu {
   min-width: 0;

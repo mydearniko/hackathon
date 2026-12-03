@@ -345,33 +345,33 @@ function densifyLine(coords, maxStep, elev) {
 }
 
 const WALL_COLORS = {
-  university: "#e9eef2",
-  dormitory: "#e6ebef",
-  apartments: "#e8edf1",
-  hospital: "#eef1f4",
-  kindergarten: "#e8eef1",
-  retail: "#e9edf0",
-  house: "#e8ecef",
-  garages: "#dfe4e8",
-  garage: "#dfe4e8",
-  shed: "#e2e7ea",
-  service: "#e4e9ec",
-  yes: "#e7ebee",
+  university: "#dfe7ed",
+  dormitory: "#dce4ea",
+  apartments: "#dfe6ec",
+  hospital: "#e7ecf0",
+  kindergarten: "#dfe8ed",
+  retail: "#e1e7eb",
+  house: "#dfe5ea",
+  garages: "#d4dce2",
+  garage: "#d4dce2",
+  shed: "#d8dfe5",
+  service: "#dae1e6",
+  yes: "#dde4e9",
 };
 
 const ROOF_COLORS = {
-  university: "#b6c5d1",
-  dormitory: "#b1bfca",
-  apartments: "#adbbc6",
-  hospital: "#c0cad2",
-  kindergarten: "#b8c8ce",
-  retail: "#c1cbd1",
-  house: "#b5c1ca",
-  garages: "#a9b5be",
-  garage: "#a9b5be",
-  shed: "#afbac3",
-  service: "#b5c0c8",
-  yes: "#b2bfc9",
+  university: "#9fb3c2",
+  dormitory: "#99adbc",
+  apartments: "#94a9b8",
+  hospital: "#aab9c4",
+  kindergarten: "#9fb3bd",
+  retail: "#a9b7c0",
+  house: "#9caeba",
+  garages: "#8fa0ac",
+  garage: "#8fa0ac",
+  shed: "#96a6b1",
+  service: "#9dabb6",
+  yes: "#99aab7",
 };
 
 const BUILDING_HEIGHTS = {
@@ -402,33 +402,33 @@ const ROAD_WIDTHS = {
 };
 
 const ROAD_STYLES = {
-  primary: { casing: "#cfd9e0", fill: "#ffffff" },
-  secondary: { casing: "#d2dce2", fill: "#ffffff" },
-  tertiary: { casing: "#d5dee4", fill: "#fdfefe" },
-  residential: { casing: "#d8e0e5", fill: "#fdfefe" },
-  unclassified: { casing: "#dbe2e7", fill: "#fbfcfd" },
-  service: { casing: "#dfe5e9", fill: "#f8fafb" },
-  footway: { casing: "#e2e8eb", fill: "#f4f7f8" },
-  steps: { casing: "#dfe5e9", fill: "#f1f5f7" },
-  secondary_link: { casing: "#d2dce2", fill: "#ffffff" },
+  primary: { casing: "#b7c6d1", fill: "#ffffff" },
+  secondary: { casing: "#bccad4", fill: "#ffffff" },
+  tertiary: { casing: "#c2cfd8", fill: "#ffffff" },
+  residential: { casing: "#c7d3db", fill: "#ffffff" },
+  unclassified: { casing: "#ccd7de", fill: "#fdfefe" },
+  service: { casing: "#d2dce2", fill: "#fafcfd" },
+  footway: { casing: "#d8e1e6", fill: "#f7fafb" },
+  steps: { casing: "#d4dee4", fill: "#f4f8f9" },
+  secondary_link: { casing: "#bccad4", fill: "#ffffff" },
 };
 
 const AREA_STYLES = {
   campus: {
-    fill: "rgba(176,208,190,0.30)",
-    stroke: "rgba(92,140,113,0.48)",
+    fill: "rgba(148,192,168,0.38)",
+    stroke: "rgba(62,120,88,0.58)",
     width: 1.1,
     dash: [5, 4],
   },
   green: {
-    fill: "rgba(178,214,186,0.52)",
-    stroke: "rgba(127,172,139,0.36)",
+    fill: "rgba(150,201,162,0.62)",
+    stroke: "rgba(92,150,108,0.45)",
     width: 0.7,
     dash: null,
   },
   pitch: {
-    fill: "rgba(138,197,157,0.66)",
-    stroke: "rgba(88,152,110,0.52)",
+    fill: "rgba(105,178,128,0.78)",
+    stroke: "rgba(57,128,83,0.62)",
     width: 1,
     dash: null,
   },
@@ -537,12 +537,12 @@ function makeArea(kind, ring, area, elev) {
 
 function terrainRamp(t) {
   const stops = [
-    [0, [184, 204, 187]],
-    [0.28, [194, 212, 195]],
-    [0.52, [204, 220, 203]],
-    [0.74, [214, 226, 212]],
-    [0.9, [221, 229, 217]],
-    [1, [226, 229, 221]],
+    [0, [158, 184, 164]],
+    [0.28, [170, 196, 175]],
+    [0.52, [184, 207, 187]],
+    [0.74, [198, 217, 198]],
+    [0.9, [210, 223, 208]],
+    [1, [219, 226, 214]],
   ];
   const x = clamp(t, 0, 1);
   for (let i = 1; i < stops.length; i++) {
@@ -1420,7 +1420,7 @@ export function createCampusScene(canvas) {
         ctx.moveTo(bx[0] + sx, by[0] + sy);
         for (let i = 1; i < n; i++) ctx.lineTo(bx[i] + sx, by[i] + sy);
         ctx.closePath();
-        ctx.fillStyle = "rgba(31, 52, 63, 0.10)";
+        ctx.fillStyle = "rgba(31, 52, 63, 0.14)";
         ctx.fill();
       }
 
@@ -1485,10 +1485,10 @@ export function createCampusScene(canvas) {
       [-R, R],
     ];
     const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, "#e9eff3");
-    ground.addColorStop(0.4, "#dce8e2");
-    ground.addColorStop(0.72, "#cfdfd8");
-    ground.addColorStop(1, "#bdd2c8");
+    ground.addColorStop(0, "#e3ecef");
+    ground.addColorStop(0.4, "#d3e1da");
+    ground.addColorStop(0.72, "#c4d7ce");
+    ground.addColorStop(1, "#b3c9bf");
     ctx.beginPath();
     for (let i = 0; i < corners.length; i++) {
       const dx = corners[i][0];
@@ -1573,7 +1573,7 @@ export function createCampusScene(canvas) {
         p.y,
         0,
         '600 12.5px "Inter Variable", Inter, system-ui, sans-serif',
-        "#2f6b4f",
+        "#245f43",
         reserved,
       );
     }
@@ -1596,7 +1596,7 @@ export function createCampusScene(canvas) {
           (a.y + b.y) / 2,
           angle,
           '500 10.5px "Inter Variable", Inter, system-ui, sans-serif',
-          "#687985",
+          "#536b78",
           reserved,
         )
       ) {
@@ -1619,7 +1619,7 @@ export function createCampusScene(canvas) {
             p.y,
             0,
             '500 10px "Inter Variable", Inter, system-ui, sans-serif',
-            "#5f707c",
+            "#4b5f6c",
             reserved,
           )
         ) {
