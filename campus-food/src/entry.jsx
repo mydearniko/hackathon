@@ -74,7 +74,7 @@ export default function EntryScreen({ onEnter }) {
                 onChange={() => setRole("admin")}
               />
               <span>
-                <strong>Администратор заведения</strong>
+                <strong>Администратор</strong>
                 <small>Выручка, чеки, блюда и списания</small>
               </span>
             </label>
