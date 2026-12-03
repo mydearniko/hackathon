@@ -84,8 +84,7 @@ button:disabled {
   overflow: hidden;
 }
 #overview > .hero,
-#overview > .demo-wrap,
-#overview > .nearby-wrap {
+#overview > .demo-wrap {
   flex: none;
 }
 #overview > .map-panel {
@@ -209,7 +208,6 @@ button:disabled {
 .map-heading,
 .section-title,
 .demo-heading,
-.near-title,
 .places-heading {
   display: flex;
   align-items: center;
@@ -240,8 +238,7 @@ button:disabled {
   color: #4b574c;
   font-weight: 600;
 }
-.section-title,
-.near-title {
+.section-title {
   gap: 10px;
 }
 .section-title > svg {
@@ -831,11 +828,6 @@ h2 {
   color: var(--forest);
   font-weight: 600;
 }
-.near-list strong {
-  font-size: 17px;
-  letter-spacing: -0.55px;
-  font-weight: 650;
-}
 .badge {
   color: var(--text);
   background: var(--tint);
@@ -882,8 +874,7 @@ h2 {
     height var(--motion-fast) var(--motion-ease),
     opacity var(--motion-fast) var(--motion-ease);
 }
-.demo-wrap,
-.nearby-wrap {
+.demo-wrap {
   display: grid;
   grid-template-rows: 0fr;
   min-height: 0;
@@ -895,52 +886,9 @@ h2 {
 .demo-wrap.open {
   grid-template-rows: 1fr;
 }
-.nearby-wrap.open {
-  grid-template-rows: 1fr;
-  margin-top: 20px;
-}
-.demo-clip,
-.nearby-clip {
+.demo-clip {
   min-height: 0;
   overflow: hidden;
-}
-.nearby {
-  padding: 20px;
-}
-.near-title p {
-  margin: 5px 0 0;
-  font-size: 14px;
-  color: var(--muted);
-}
-.near-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 16px;
-}
-.near-list > div {
-  display: grid;
-  gap: 7px;
-}
-.near-list span,
-.nearby a {
-  font-size: 14px;
-}
-.near-list span {
-  color: var(--muted);
-}
-.nearby a {
-  color: var(--forest);
-  text-underline-offset: 3px;
-  transition:
-    color var(--motion-fast) var(--motion-ease),
-    opacity var(--motion-fast) var(--motion-ease);
-}
-.nearby a:hover {
-  color: #173e2c;
-}
-.nearby a:active {
-  opacity: 0.65;
 }
 @media (min-width: 1500px) {
   .hero {
@@ -1214,25 +1162,6 @@ h2 {
   }
   .demo-playback {
     min-width: 0;
-  }
-  .near-list {
-    grid-template-columns: 1fr;
-  }
-  .near-list > div {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-  }
-  .nearby-wrap {
-    display: none;
-  }
-  .nearby {
-    padding: 14px;
-  }
-  .nearby-wrap.open {
-    margin-top: 12px;
-  }
-  .near-title p {
-    font-size: 12px;
   }
   .select-box select {
     font-size: 16px;

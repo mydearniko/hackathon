@@ -16,7 +16,6 @@ import {
   History,
   Map as MapIcon,
   X,
-  Store,
 } from "lucide-react";
 import {
   STATUS,
@@ -31,7 +30,7 @@ import {
 } from "./load.js";
 import { useLive } from "./useLive.js";
 import { log, installLogging } from "./logger.js";
-import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
+import { CampusMap } from "./map.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
@@ -332,40 +331,6 @@ function DemoPanel({
     </section>
   );
 }
-function Nearby() {
-  const places = nearbyPlaces();
-  return (
-    <section className="nearby panel" aria-label="Где поесть рядом">
-      <div className="near-title">
-        <span className="square">
-          <Store />
-        </span>
-        <div>
-          <h2>Где поесть рядом</h2>
-          <p>Все три точки кампуса сейчас загружены.</p>
-        </div>
-      </div>
-      <div className="near-list">
-        {places.map((p) => (
-          <div key={p.name}>
-            <strong>{p.name}</strong>
-            <span>
-              ≈ {Math.round(p.distance / 10) * 10} м от кампуса по прямой
-            </span>
-            <a href={p.url} target="_blank" rel="noreferrer">
-              Открыть на карте
-            </a>
-          </div>
-        ))}
-      </div>
-      {!places.length && (
-        <a href={geo.searchUrl} target="_blank" rel="noreferrer">
-          Найти еду рядом с кампусом
-        </a>
-      )}
-    </section>
-  );
-}
 class ErrorBoundary extends React.Component {
   state = { error: null };
   static getDerivedStateFromError(error) {
@@ -531,7 +496,6 @@ function App() {
     setSelectedPlace(place);
   }
   const rows = demoMode ? evaluate(history, day, minute) : live.rows;
-  const allHigh = rows.every((p) => p.status === "high");
   return (
     <>
       <main className="wrap" id="overview">
@@ -637,15 +601,6 @@ function App() {
             />
           </div>
         </section>
-        <div
-          className={"nearby-wrap" + (allHigh ? " open" : "")}
-          inert={!allHigh}
-          aria-hidden={!allHigh}
-        >
-          <div className="nearby-clip">
-            <Nearby />
-          </div>
-        </div>
       </main>
     </>
   );
