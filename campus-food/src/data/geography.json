@@ -25,8 +25,7 @@
     {
       "name": "Rostic’s",
       "coordinates": [51.531608, 45.980357],
-      "url": "https://yandex.ru/maps/org/63139227968/",
-      "coordinateSource": "https://www.openstreetmap.org/way/524658521"
+      "url": "https://www.openstreetmap.org/way/524658521"
     },
     {
       "name": "Катрин",
@@ -37,7 +36,6 @@
   "searchUrl": "https://www.google.com/maps/search/кафе/@51.529753,45.977860,16z",
   "sources": [
     "https://www.sstu.ru/universitet/kontakty/",
-    "https://www.openstreetmap.org/relation/4250467",
-    "https://yandex.com/maps/194/saratov/house/YEwYfwBnQUMHQFtrfXlzeHtmZg%3D%3D/"
+    "https://www.openstreetmap.org/relation/4250467"
   ]
 }

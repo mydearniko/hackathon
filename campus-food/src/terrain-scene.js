@@ -345,33 +345,33 @@ function densifyLine(coords, maxStep, elev) {
 }
 
 const WALL_COLORS = {
-  university: "#e2d2b2",
-  dormitory: "#dccab0",
-  apartments: "#dfcdb8",
-  hospital: "#e5dfd2",
-  kindergarten: "#e6d7bd",
-  retail: "#e8d3b1",
-  house: "#e7d8c1",
-  garages: "#d2c7b6",
-  garage: "#d2c7b6",
-  shed: "#d8cebf",
-  service: "#dcd0bd",
-  yes: "#dfcfb8",
+  university: "#e9eef2",
+  dormitory: "#e6ebef",
+  apartments: "#e8edf1",
+  hospital: "#eef1f4",
+  kindergarten: "#e8eef1",
+  retail: "#e9edf0",
+  house: "#e8ecef",
+  garages: "#dfe4e8",
+  garage: "#dfe4e8",
+  shed: "#e2e7ea",
+  service: "#e4e9ec",
+  yes: "#e7ebee",
 };
 
 const ROOF_COLORS = {
-  university: "#c3b296",
-  dormitory: "#c0ae96",
-  apartments: "#c5b198",
-  hospital: "#cac3b3",
-  kindergarten: "#c5b49b",
-  retail: "#cbb598",
-  house: "#c3b199",
-  garages: "#b8ae9e",
-  garage: "#b8ae9e",
-  shed: "#bcb1a1",
-  service: "#c1b49f",
-  yes: "#c1b09a",
+  university: "#b6c5d1",
+  dormitory: "#b1bfca",
+  apartments: "#adbbc6",
+  hospital: "#c0cad2",
+  kindergarten: "#b8c8ce",
+  retail: "#c1cbd1",
+  house: "#b5c1ca",
+  garages: "#a9b5be",
+  garage: "#a9b5be",
+  shed: "#afbac3",
+  service: "#b5c0c8",
+  yes: "#b2bfc9",
 };
 
 const BUILDING_HEIGHTS = {
@@ -402,33 +402,33 @@ const ROAD_WIDTHS = {
 };
 
 const ROAD_STYLES = {
-  primary: { casing: "#cbc5b3", fill: "#fcf8ea" },
-  secondary: { casing: "#cec8b6", fill: "#fbf7e9" },
-  tertiary: { casing: "#d0cab8", fill: "#faf6e8" },
-  residential: { casing: "#d1cbb9", fill: "#faf6e7" },
-  unclassified: { casing: "#d3cdbb", fill: "#f9f5e6" },
-  service: { casing: "#d8d2c1", fill: "#f7f2e3" },
-  footway: { casing: "#dbd5c4", fill: "#f2eddb" },
-  steps: { casing: "#d8d2c1", fill: "#eee8d5" },
-  secondary_link: { casing: "#d0cab8", fill: "#faf6e8" },
+  primary: { casing: "#cfd9e0", fill: "#ffffff" },
+  secondary: { casing: "#d2dce2", fill: "#ffffff" },
+  tertiary: { casing: "#d5dee4", fill: "#fdfefe" },
+  residential: { casing: "#d8e0e5", fill: "#fdfefe" },
+  unclassified: { casing: "#dbe2e7", fill: "#fbfcfd" },
+  service: { casing: "#dfe5e9", fill: "#f8fafb" },
+  footway: { casing: "#e2e8eb", fill: "#f4f7f8" },
+  steps: { casing: "#dfe5e9", fill: "#f1f5f7" },
+  secondary_link: { casing: "#d2dce2", fill: "#ffffff" },
 };
 
 const AREA_STYLES = {
   campus: {
-    fill: "rgba(206,221,180,0.42)",
-    stroke: "rgba(142,166,119,0.55)",
+    fill: "rgba(176,208,190,0.30)",
+    stroke: "rgba(92,140,113,0.48)",
     width: 1.1,
     dash: [5, 4],
   },
   green: {
-    fill: "rgba(172,201,145,0.52)",
-    stroke: "rgba(148,178,122,0.42)",
+    fill: "rgba(178,214,186,0.52)",
+    stroke: "rgba(127,172,139,0.36)",
     width: 0.7,
     dash: null,
   },
   pitch: {
-    fill: "rgba(158,196,133,0.78)",
-    stroke: "rgba(124,160,99,0.6)",
+    fill: "rgba(138,197,157,0.66)",
+    stroke: "rgba(88,152,110,0.52)",
     width: 1,
     dash: null,
   },
@@ -537,12 +537,12 @@ function makeArea(kind, ring, area, elev) {
 
 function terrainRamp(t) {
   const stops = [
-    [0, [143, 162, 119]],
-    [0.28, [159, 178, 135]],
-    [0.52, [176, 192, 150]],
-    [0.74, [190, 199, 163]],
-    [0.9, [202, 199, 170]],
-    [1, [212, 202, 179]],
+    [0, [184, 204, 187]],
+    [0.28, [194, 212, 195]],
+    [0.52, [204, 220, 203]],
+    [0.74, [214, 226, 212]],
+    [0.9, [221, 229, 217]],
+    [1, [226, 229, 221]],
   ];
   const x = clamp(t, 0, 1);
   for (let i = 1; i < stops.length; i++) {
@@ -1413,6 +1413,17 @@ export function createCampusScene(canvas) {
         continue;
       }
 
+      if (S >= 0.55 && building.height > 3) {
+        const sx = Math.min(18, 7 * S);
+        const sy = Math.min(12, 4.5 * S);
+        ctx.beginPath();
+        ctx.moveTo(bx[0] + sx, by[0] + sy);
+        for (let i = 1; i < n; i++) ctx.lineTo(bx[i] + sx, by[i] + sy);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(31, 52, 63, 0.10)";
+        ctx.fill();
+      }
+
       if (drawWalls) {
         for (let g = 0; g < 3; g++) {
           const pairs = building.groups[g];
@@ -1450,9 +1461,9 @@ export function createCampusScene(canvas) {
     const w = view.width;
     const h = view.height;
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#eef2e9");
-    sky.addColorStop(0.55, "#e8ede0");
-    sky.addColorStop(1, "#dfe6d7");
+    sky.addColorStop(0, "#eef4f8");
+    sky.addColorStop(0.55, "#e7eff5");
+    sky.addColorStop(1, "#dde8ef");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
   }
@@ -1474,10 +1485,10 @@ export function createCampusScene(canvas) {
       [-R, R],
     ];
     const ground = ctx.createLinearGradient(0, 0, 0, h);
-    ground.addColorStop(0, "#e9eee3");
-    ground.addColorStop(0.4, "#dfe6d7");
-    ground.addColorStop(0.72, "#cfdabf");
-    ground.addColorStop(1, "#b8c7a3");
+    ground.addColorStop(0, "#e9eff3");
+    ground.addColorStop(0.4, "#dce8e2");
+    ground.addColorStop(0.72, "#cfdfd8");
+    ground.addColorStop(1, "#bdd2c8");
     ctx.beginPath();
     for (let i = 0; i < corners.length; i++) {
       const dx = corners[i][0];
@@ -1497,9 +1508,9 @@ export function createCampusScene(canvas) {
   function drawHaze() {
     const h = view.height;
     const haze = ctx.createLinearGradient(0, 0, 0, Math.max(40, h * 0.42));
-    haze.addColorStop(0, "rgba(234,240,229,0.3)");
-    haze.addColorStop(0.55, "rgba(234,240,229,0.1)");
-    haze.addColorStop(1, "rgba(234,240,229,0)");
+    haze.addColorStop(0, "rgba(232,241,246,0.32)");
+    haze.addColorStop(0.55, "rgba(232,241,246,0.1)");
+    haze.addColorStop(1, "rgba(232,241,246,0)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, view.width, Math.max(40, h * 0.42));
   }
@@ -1533,7 +1544,7 @@ export function createCampusScene(canvas) {
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.lineWidth = 3.2;
-    ctx.strokeStyle = "rgba(250,248,238,0.92)";
+    ctx.strokeStyle = "rgba(255,255,255,0.94)";
     ctx.strokeText(text, 0, 0);
     ctx.fillStyle = color;
     ctx.fillText(text, 0, 0);
@@ -1562,7 +1573,7 @@ export function createCampusScene(canvas) {
         p.y,
         0,
         '600 12.5px "Inter Variable", Inter, system-ui, sans-serif',
-        "#4d7052",
+        "#2f6b4f",
         reserved,
       );
     }
@@ -1585,7 +1596,7 @@ export function createCampusScene(canvas) {
           (a.y + b.y) / 2,
           angle,
           '500 10.5px "Inter Variable", Inter, system-ui, sans-serif',
-          "#737c6c",
+          "#687985",
           reserved,
         )
       ) {
@@ -1608,7 +1619,7 @@ export function createCampusScene(canvas) {
             p.y,
             0,
             '500 10px "Inter Variable", Inter, system-ui, sans-serif',
-            "#7c6f5d",
+            "#5f707c",
             reserved,
           )
         ) {

@@ -366,7 +366,6 @@ function App({ onExit }) {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const [mapMode, setMapMode] = useState("3d");
   const menuSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
@@ -595,8 +594,6 @@ function App({ onExit }) {
                 demo={demoMode}
                 selectedId={selectedPlace?.id}
                 onSelect={choosePlace}
-                mode={mapMode}
-                onModeChange={setMapMode}
               />
               <div
                 className="legend"

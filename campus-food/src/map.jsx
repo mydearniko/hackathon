@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Store } from "lucide-react";
 import geography from "./data/geography.json";
 import CampusMap3D from "./map-3d.jsx";
-import OsmMap from "./osm-map.jsx";
 import "./map-3d.css";
 
 export const geo = geography;
@@ -26,38 +25,21 @@ export function nearbyPlaces() {
     .slice(0, 3);
 }
 
-export function CampusMap({
-  rows,
-  focus,
-  demo,
-  selectedId,
-  onSelect,
-  mode = "3d",
-  onModeChange,
-}) {
+export function CampusMap({ rows, focus, demo, selectedId, onSelect }) {
   const [unavailable, setUnavailable] = useState(false);
   const fail = useCallback(() => setUnavailable(true), []);
   const altPlaces = useMemo(() => nearbyPlaces(), []);
   const alternativesActive =
     rows.length > 0 && rows.every((p) => p.status === "high");
-  const normalMap = mode === "osm";
 
   return (
-    <div className={"map-wrap" + (normalMap ? " is-osm" : "")}>
-      {normalMap ? (
-        <OsmMap
-          points={rows}
-          alternatives={altPlaces}
-          alternativesActive={alternativesActive}
-          selectedId={selectedId}
-          onSelect={onSelect}
-        />
-      ) : unavailable ? (
+    <div className="map-wrap">
+      {unavailable ? (
         <div className="map-3d-fallback" role="status">
           <strong>3D-карта недоступна</strong>
           <span>
-            Браузер не может показать трёхмерную сцену. Точки и альтернативы
-            доступны на обычной карте.
+            Браузер не может показать трёхмерную сцену. Попробуйте обновить
+            страницу или открыть её в другом браузере.
           </span>
         </div>
       ) : (
@@ -72,22 +54,7 @@ export function CampusMap({
           onFail={fail}
         />
       )}
-      <div className="map-mode-switch" role="group" aria-label="Вид карты">
-        <button
-          type="button"
-          aria-pressed={!normalMap}
-          onClick={() => onModeChange?.("3d")}
-        >
-          3D
-        </button>
-        <button
-          type="button"
-          aria-pressed={normalMap}
-          onClick={() => onModeChange?.("osm")}
-        >
-          Карта
-        </button>
-      </div>
+      <span className="map-mode-badge">OSM 3D</span>
       <span
         className="map-alternatives"
         data-visible={alternativesActive}
@@ -105,15 +72,13 @@ export function CampusMap({
           >
             © участники OpenStreetMap
           </a>
-          {!normalMap && (
-            <a
-              href="https://www.copernicus.eu/en/access-data/copernicus-dem"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Copernicus GLO‑30
-            </a>
-          )}
+          <a
+            href="https://www.copernicus.eu/en/access-data/copernicus-dem"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Copernicus GLO‑30
+          </a>
           <details className="map-credit">
             <summary aria-label="Условия использования данных">
               Условия
@@ -130,13 +95,11 @@ export function CampusMap({
                 </a>
                 , лицензия ODbL 1.0.
               </p>
-              {!normalMap && (
-                <p>
-                  produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014
-                  and © Airbus Defence and Space GmbH 2014-2018 provided under
-                  COPERNICUS by the European Union and ESA; all rights reserved.
-                </p>
-              )}
+              <p>
+                produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and
+                © Airbus Defence and Space GmbH 2014-2018 provided under
+                COPERNICUS by the European Union and ESA; all rights reserved.
+              </p>
             </div>
           </details>
         </div>
