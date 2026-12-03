@@ -1,0 +1,43 @@
+{
+  "center": [51.529753, 45.97786],
+  "mapBounds": [[51.5245, 45.9705], [51.5345, 45.985]],
+  "points": {
+    "canteen": [51.52951, 45.98208],
+    "entrance": [51.52838, 45.97819],
+    "coffee": [51.53012, 45.9777]
+  },
+  "nearby": [
+    {
+      "name": "Донер",
+      "coordinates": [51.5280864, 45.9833664],
+      "url": "https://www.openstreetmap.org/node/11500401189"
+    },
+    {
+      "name": "Aik Бистро",
+      "coordinates": [51.5313447, 45.9839228],
+      "url": "https://www.openstreetmap.org/node/11806911837"
+    },
+    {
+      "name": "Хлебница",
+      "coordinates": [51.5307719, 45.9840754],
+      "url": "https://www.openstreetmap.org/node/10293172907"
+    },
+    {
+      "name": "Rostic’s",
+      "coordinates": [51.531608, 45.980357],
+      "url": "https://yandex.ru/maps/org/63139227968/",
+      "coordinateSource": "https://www.openstreetmap.org/way/524658521"
+    },
+    {
+      "name": "Катрин",
+      "coordinates": [51.524858, 45.976559],
+      "url": "https://www.openstreetmap.org/way/527521804"
+    }
+  ],
+  "searchUrl": "https://www.google.com/maps/search/кафе/@51.529753,45.977860,16z",
+  "sources": [
+    "https://www.sstu.ru/universitet/kontakty/",
+    "https://www.openstreetmap.org/relation/4250467",
+    "https://yandex.com/maps/194/saratov/house/YEwYfwBnQUMHQFtrfXlzeHtmZg%3D%3D/"
+  ]
+}
