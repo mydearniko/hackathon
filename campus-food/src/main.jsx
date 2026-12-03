@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Utensils,
+  UtensilsCrossed,
+  Coffee,
+  Sandwich,
   Info,
   SlidersHorizontal,
   CalendarDays,
@@ -22,6 +26,7 @@ import {
   clock,
   evaluate,
   fetchHistory,
+  fetchMenus,
   firstPeak,
 } from "./load.js";
 import { useLive } from "./useLive.js";
@@ -30,6 +35,7 @@ import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
+const icons = { canteen: UtensilsCrossed, entrance: Sandwich, coffee: Coffee };
 const api = import.meta.env.VITE_LIVE_API_URL?.trim();
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
@@ -48,6 +54,84 @@ const dateLabel = (day) =>
       year: "numeric",
     })
     .replace(/\s*г\.$/, "");
+const rubles = new Intl.NumberFormat("ru-RU", {
+  style: "currency",
+  currency: "RUB",
+  minimumFractionDigits: 0,
+});
+
+function VenueMenu({ selection, panelRef, onClose }) {
+  const [menus, setMenus] = useState(null);
+  const [error, setError] = useState(false);
+  const needsMenu = Boolean(selection && !selection.alternative);
+  useEffect(() => {
+    if (!needsMenu || menus) return;
+    const controller = new AbortController();
+    setError(false);
+    fetchMenus(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setMenus(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [needsMenu, menus]);
+
+  const dishes = needsMenu ? menus?.[selection.id] : null;
+  const Icon = (selection && icons[selection.id]) || Utensils;
+  return (
+    <aside
+      id="venue-menu"
+      className={"venue-menu" + (selection ? " is-open" : "")}
+      ref={panelRef}
+      aria-labelledby="venue-menu-title"
+    >
+      <div className="section-title">
+        <Icon size={20} aria-hidden="true" />
+        <h2 id="venue-menu-title">Меню</h2>
+        <button
+          type="button"
+          className="venue-menu-close"
+          aria-label="Закрыть меню"
+          onClick={onClose}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div aria-live="polite">
+        {!selection ? (
+          <p>Выберите точку на карте.</p>
+        ) : (
+          <>
+            <h3>{selection.name}</h3>
+            {dishes?.length ? (
+              <>
+                <p>Блюда и цены по архиву учебных чеков.</p>
+                <ul className="venue-dishes">
+                  {dishes.map(({ name, price }) => (
+                    <li key={name}>
+                      <span>{name}</span>
+                      <strong>{rubles.format(price)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>
+                {selection.alternative || dishes
+                  ? "Для этой точки нет меню."
+                  : error
+                    ? "Не удалось загрузить меню."
+                    : "Загружаем меню…"}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
 function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
@@ -98,6 +182,8 @@ function DemoPanel({
   minute,
   setDay,
   setMinute,
+  speed,
+  setSpeed,
   onPlay,
   playing,
   paused,
@@ -186,6 +272,18 @@ function DemoPanel({
             />
           </div>
           <div className="demo-playback">
+            <label className="demo-speed">
+              <span>Скорость</span>
+              <div className="select-box">
+                <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                  <option value="0.5">0,5×</option>
+                  <option value="1">1×</option>
+                  <option value="1.5">1,5×</option>
+                  <option value="2">2×</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </label>
             <button type="button" className="play" onClick={onPlay}>
               <span className="play-icon" aria-hidden="true">
                 <Pause
@@ -296,8 +394,11 @@ function App() {
   const [error, setError] = useState(false);
   const [day, setDay] = useState("2026-11-20");
   const [minute, setMinute] = useState(INITIAL_MINUTE);
+  const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [selectedPlace, setSelectedPlace] = useState(null);
+  const menuSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
   const modeToggle = useRef(null);
@@ -360,7 +461,7 @@ function App() {
       const atPeak = peak != null && current >= peak && current < peak + STEP;
       const elapsed = Math.min(100, Math.max(0, now - previous));
       const stepDuration = atPeak ? DEMO_PEAK_STEP_MS : DEMO_STEP_MS;
-      let next = current + (elapsed * STEP) / stepDuration;
+      let next = current + (elapsed * STEP * speed) / stepDuration;
       // Give the last sample the same screen time as any other five-minute slot.
       if (next >= END + STEP) next = START + next - END - STEP;
       previous = now;
@@ -382,7 +483,7 @@ function App() {
 
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [playing, demoMode, ready, peak]);
+  }, [playing, demoMode, ready, peak, speed]);
   function toggleDemo() {
     if (demoMode) {
       closeDemo(false);
@@ -426,6 +527,9 @@ function App() {
     chooseMinute(minute);
     setDay(value);
   }
+  function choosePlace(place) {
+    setSelectedPlace(place);
+  }
   const rows = demoMode ? evaluate(history, day, minute) : live.rows;
   const allHigh = rows.every((p) => p.status === "high");
   return (
@@ -456,6 +560,8 @@ function App() {
               minute={minute}
               setDay={chooseDay}
               setMinute={chooseMinute}
+              speed={speed}
+              setSpeed={setSpeed}
               onPlay={play}
               playing={playing}
               paused={paused}
@@ -503,14 +609,32 @@ function App() {
                 : "Живые данные не подключены. Показаны точки без оценки загрузки."}
             </p>
           )}
-          <CampusMap rows={rows} demo={demoMode} />
-          <div className="legend" aria-label="Условные обозначения">
-            {Object.entries(STATUS).map(([key, v]) => (
-              <span className={key} key={key}>
-                <i />
-                {v}
-              </span>
-            ))}
+          <div className="map-menu-layout">
+            <div className="map-column">
+              <CampusMap
+                rows={rows}
+                demo={demoMode}
+                selectedId={selectedPlace?.id}
+                onSelect={choosePlace}
+              />
+              <div
+                className="legend"
+                role="group"
+                aria-label="Условные обозначения"
+              >
+                {Object.entries(STATUS).map(([key, v]) => (
+                  <span className={key} key={key}>
+                    <i aria-hidden="true" />
+                    {v}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <VenueMenu
+              selection={selectedPlace}
+              panelRef={menuSection}
+              onClose={() => setSelectedPlace(null)}
+            />
           </div>
         </section>
         <div

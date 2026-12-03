@@ -160,12 +160,12 @@ export function liveRows(payload, now = Date.now()) {
     };
   });
 }
-export async function fetchHistory(signal) {
+async function fetchTransactions(signal) {
   const files = [
     "cafeteria_transactions.csv",
     "adjacent_cafes_transactions.csv",
   ];
-  const texts = await Promise.all(
+  return Promise.all(
     files.map(async (file) => {
       const response = await fetch(import.meta.env.BASE_URL + "data/" + file, {
         signal,
@@ -174,7 +174,42 @@ export async function fetchHistory(signal) {
       return response.text();
     }),
   );
-  return historyFromCsv(...texts);
+}
+export async function fetchHistory(signal) {
+  return historyFromCsv(...await fetchTransactions(signal));
+}
+export async function fetchMenus(signal) {
+  const [canteen, cafes] = await fetchTransactions(signal);
+  const menus = Object.fromEntries(POINTS.map(({ id }) => [id, new Map()]));
+  for (const [text, fixedPoint] of [[canteen, POINTS[0]], [cafes, null]]) {
+    const [header, ...records] = csvRows(text);
+    const dishIndex = header.indexOf("dish");
+    const priceIndex = header.indexOf("unit_price_rub");
+    const locationIndex = header.indexOf("location");
+    const timeIndex = header.indexOf("datetime");
+    if ([dishIndex, priceIndex, timeIndex].includes(-1) || (!fixedPoint && locationIndex < 0))
+      throw new Error("Проверьте заголовок CSV");
+
+    for (const record of records) {
+      const point = fixedPoint ?? POINTS.find(({ name }) => name === record[locationIndex]);
+      const name = record[dishIndex]?.trim();
+      const value = record[priceIndex]?.trim();
+      const price = Number(value);
+      const time = record[timeIndex];
+      if (!point || !name || !value || !Number.isFinite(price) || price < 0 || !time)
+        continue;
+      const menu = menus[point.id];
+      if (!menu.has(name) || time > menu.get(name).time) {
+        menu.set(name, { name, price, time });
+      }
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(menus).map(([id, menu]) => [
+      id,
+      [...menu.values()].sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    ]),
+  );
 }
 export function firstPeak(history, day) {
   for (let t = START; t <= END; t += STEP) {

@@ -29,7 +29,6 @@ const glyphs = {
 };
 const PIN_HEIGHT = 40;
 const EDGE = 8;
-const NO_ALTERNATIVES = [];
 
 function pinGlyph(id) {
   return (
@@ -78,6 +77,8 @@ export default function CampusMap3D({
   alternativesActive,
   focus,
   demo,
+  selectedId,
+  onSelect,
   onFail,
 }) {
   const hostRef = useRef(null),
@@ -102,10 +103,6 @@ export default function CampusMap3D({
   failRef.current = onFail;
   popupIdRef.current = popupId;
 
-  const altPlaces =
-    Array.isArray(alternatives) && alternatives.length
-      ? alternatives
-      : NO_ALTERNATIVES;
   const pointItems = useMemo(
     () =>
       points.map((p) => ({
@@ -118,23 +115,20 @@ export default function CampusMap3D({
   );
   const alternativeItems = useMemo(
     () =>
-      altPlaces.map((p) => ({
+      alternatives.map((p) => ({
         key: "alt:" + p.name,
         coords: p.coordinates,
         alt: true,
         place: p,
       })),
-    [altPlaces],
+    [alternatives],
   );
-  const altActive =
-    typeof alternativesActive === "boolean"
-      ? alternativesActive
-      : altPlaces.length > 0;
-  const activeItems = altActive ? alternativeItems : pointItems;
+  const altActive = alternativesActive;
   const pinItems = useMemo(
     () => [...pointItems, ...alternativeItems],
     [pointItems, alternativeItems],
   );
+  const activeItems = altActive ? pinItems : pointItems;
   const popupItem = popupId
     ? activeItems.find((item) => item.key === popupId)
     : null;
@@ -208,16 +202,18 @@ export default function CampusMap3D({
         continue;
       }
       el.style.visibility = "";
-      el.style.setProperty("--pin-x", pt.x + "px");
-      el.style.setProperty("--pin-y", pt.y + "px");
+      const pinX = Math.max(EDGE + 17, Math.min(pt.x, width - EDGE - 17));
+      const pinY = Math.max(PIN_HEIGHT + EDGE, Math.min(pt.y, height - EDGE));
+      el.style.setProperty("--pin-x", pinX + "px");
+      el.style.setProperty("--pin-y", pinY + "px");
       const label = el.querySelector(".pin-label");
       if (label) {
         const half = label.offsetWidth / 2 + 5;
         const shift =
-          pt.x - half < 4
-            ? 4 - (pt.x - half)
-            : pt.x + half > width - 4
-              ? width - 4 - (pt.x + half)
+          pinX - half < 4
+            ? 4 - (pinX - half)
+            : pinX + half > width - 4
+              ? width - 4 - (pinX + half)
               : 0;
         el.style.setProperty("--label-shift", shift + "px");
       }
@@ -577,7 +573,7 @@ export default function CampusMap3D({
       <div className="map-3d-pins" role="group" aria-label="Метки на 3D-карте">
         {pinItems.map((item) => {
           const label = item.alt ? item.place.name : item.point.name;
-          const isActive = altActive ? item.alt : !item.alt;
+          const isActive = !item.alt || altActive;
           return (
             <button
               type="button"
@@ -591,6 +587,8 @@ export default function CampusMap3D({
               inert={!isActive}
               tabIndex={isActive ? 0 : -1}
               aria-hidden={isActive ? undefined : "true"}
+              aria-controls="venue-menu"
+              aria-pressed={selectedId === item.key}
               style={{ pointerEvents: isActive ? "auto" : "none" }}
               aria-label={
                 item.alt
@@ -600,6 +598,11 @@ export default function CampusMap3D({
               onClick={
                 isActive
                   ? () => {
+                      onSelect({
+                        id: item.key,
+                        name: label,
+                        alternative: item.alt,
+                      });
                       showPopup(item.key);
                       schedule();
                     }
