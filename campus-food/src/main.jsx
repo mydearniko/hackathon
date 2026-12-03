@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Utensils,
   UtensilsCrossed,
   Coffee,
   Sandwich,
-  MapPin,
   Info,
   SlidersHorizontal,
   CalendarDays,
@@ -18,7 +16,6 @@ import {
   History,
   Map as MapIcon,
   X,
-  University,
   Store,
   ChevronRight,
 } from "lucide-react";
@@ -373,7 +370,6 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [focus, setFocus] = useState(null);
-  const help = useRef(null);
   const mapSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
@@ -518,47 +514,9 @@ function App() {
   const allHigh = rows.every((p) => p.status === "high");
   return (
     <>
-      <header className="top">
-        <div className="wrap header-inner">
-          <a className="brand" href="#overview" aria-label="Кампус Еда, обзор">
-            <span className="logo">
-              <Utensils size={23} />
-            </span>
-            Кампус<span className="brand-light">Еда</span>
-          </a>
-          <nav aria-label="Разделы">
-            <a className="active" href="#overview">
-              <MapIcon size={16} />
-              Обзор кампуса
-            </a>
-            <button type="button" onClick={() => help.current?.showModal()}>
-              <Info size={16} />О сервисе
-            </button>
-          </nav>
-          <button
-            ref={modeToggle}
-            type="button"
-            className="mode-toggle"
-            aria-expanded={demoMode}
-            aria-controls={demoMode ? "demo-panel" : undefined}
-            onClick={toggleDemo}
-          >
-            <History size={16} aria-hidden="true" />
-            Демо
-          </button>
-          <span className="city">
-            <MapPin size={16} />
-            Саратов
-          </span>
-        </div>
-      </header>
       <main className="wrap" id="overview">
         <section className="hero">
           <div>
-            <div className="eyebrow">
-              <span />
-              САРАТОВ · КАМПУС СГТУ
-            </div>
             <h1>
               Где поесть в СГТУ<span className="title-dot">.</span>
             </h1>
@@ -566,7 +524,11 @@ function App() {
           </div>
           <img src={import.meta.env.BASE_URL + "lunch.jpg"} alt="" className="hero-art" />
         </section>
-        <div className={"demo-wrap" + (demoMode ? " open" : "")} inert={!demoMode}>
+        <div
+          className={"demo-wrap" + (demoMode ? " open" : "")}
+          inert={!demoMode}
+          aria-hidden={!demoMode}
+        >
           <div className="demo-clip">
             <DemoPanel
               history={history}
@@ -595,10 +557,24 @@ function App() {
               <MapIcon size={21} />
               <h2>Карта кампуса</h2>
             </div>
-            <span className="approx">
-              <Info size={13} />
-              Расположение примерное
-            </span>
+            <div className="map-heading-actions">
+              <span className="approx">
+                <Info size={13} />
+                Расположение примерное
+              </span>
+              <button
+                ref={modeToggle}
+                type="button"
+                role="switch"
+                className="mode-toggle"
+                aria-checked={demoMode}
+                aria-controls="demo-panel"
+                onClick={toggleDemo}
+              >
+                Демо
+                <span className="mode-toggle-track" aria-hidden="true" />
+              </button>
+            </div>
           </div>
           {!demoMode && (!api || live.failed) && (
             <p className="student-status" role="status">
@@ -653,40 +629,6 @@ function App() {
           </div>
         </section>
       </main>
-      <footer className="wrap">
-        <span>
-          <University size={15} />
-          СГТУ имени Гагарина Ю. А.
-        </span>
-        <span>Время саратовское · UTC+4</span>
-      </footer>
-      <dialog
-        ref={help}
-        onClick={(e) => {
-          if (e.target === help.current) help.current.close();
-        }}
-      >
-        <div className="dialog-head">
-          <h2>О сервисе</h2>
-          <button aria-label="Закрыть" onClick={() => help.current.close()}>
-            <X />
-          </button>
-        </div>
-        <p>
-          Карта помогает сравнить столовую и два кафе Саратовского
-          государственного технического университета имени Гагарина Ю. А.
-        </p>
-        <h3>Оценка загрузки по чекам</h3>
-        <p>
-          В демо каждый чек за последние 15 минут учитывается один раз. Поток
-          сравнивается с обычным для этой точки. Серый цвет означает, что для
-          выбранного времени данных не хватает.
-        </p>
-        <p>
-          Архив содержит учебные чеки за 9–27 ноября 2026 года. Названия кафе
-          учебные, расположение меток примерное.
-        </p>
-      </dialog>
     </>
   );
 }
