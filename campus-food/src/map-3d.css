@@ -72,6 +72,7 @@
 }
 .map-3d-pin {
   --pin-motion: 440ms;
+  --pin-color-motion: 560ms;
   position: absolute;
   left: 0;
   top: 0;
@@ -143,28 +144,25 @@
 .map-3d-pin .pin-symbol,
 .map-3d-pin .pin-symbol::before {
   background-color: var(--pin-color);
-  transition: background-color var(--pin-motion) ease-in-out;
+  transition: background-color var(--pin-color-motion) ease-out;
 }
-.map-3d-pin:not(.is-alt) .pin-content::before {
+.map-3d-pin .pin-symbol svg {
+  transition: color var(--pin-color-motion) ease-out;
+}
+.map-3d-pin:not(.is-alt)::before {
   content: "";
   position: absolute;
   top: 17px;
   left: 50%;
-  width: 78px;
-  height: 78px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  background-color: var(--pin-color);
-  opacity: 0.20;
-  mask-image: radial-gradient(circle, #000 24%, #0009 55%, transparent 74%);
-  transition:
-    background-color var(--pin-motion) ease-in-out,
-    opacity var(--pin-motion) ease-in-out;
-}
-.map-3d-pin:not(.is-alt):hover .pin-content::before,
-.map-3d-pin:not(.is-alt):focus-visible .pin-content::before {
-  opacity: 0.27;
+  background-color: var(--status);
+  opacity: 0.55;
+  mask-image: radial-gradient(circle closest-side, #000 18%, #000a 47%, transparent 100%);
+  transition: background-color var(--pin-color-motion) ease-out;
 }
 .map-3d-popup {
   position: absolute;
@@ -354,6 +352,9 @@
     width: 32px;
     height: 38px;
   }
+  .map-3d-pin:not(.is-alt)::before {
+    top: 16px;
+  }
   .map-3d-pin .pin-symbol {
     width: 32px;
     height: 32px;
@@ -387,6 +388,7 @@
 @media (prefers-reduced-motion: reduce) {
   .map-3d-pin {
     --pin-motion: 0ms;
+    --pin-color-motion: 0ms;
   }
   .map-tools.map-tools-3d button,
   .map-sources a,
@@ -436,13 +438,16 @@
 }
 .map-origin-marker {
   position: absolute;
-  pointer-events: none;
   z-index: 7;
   top: 0;
   left: 0;
   display: grid;
   justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
   color: #b42330;
+  touch-action: manipulation;
   filter: drop-shadow(0 1px 2px #173a4270);
 }
 .map-origin-marker[hidden] {

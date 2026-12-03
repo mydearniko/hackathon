@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   historyFromCsv,
+  demoHistoryFromCsv,
   csvRows,
   evaluate,
   firstPeak,
   liveRows,
   menusFromCsv,
   MAX_AGE,
+  START,
+  END,
+  STEP,
 } from "../src/load.js";
 import {
   dashboardFromCsv,
@@ -21,11 +25,15 @@ const source = (name) =>
     new URL("../public/data/" + name + ".csv", import.meta.url),
     "utf8",
   );
-const archive = historyFromCsv(
+const archive = demoHistoryFromCsv(
+  source("demo_load_thresholds"),
   source("cafeteria_transactions"),
   source("adjacent_cafes_transactions"),
   source("buffet_building_2_transactions"),
   source("buffet_building_3_transactions"),
+  source("rostics_transactions"),
+  source("khlebnitsa_transactions"),
+  source("doner_transactions"),
 );
 
 test("меню собираются из чеков каждой точки", () => {
@@ -49,10 +57,72 @@ test("три состояния в архиве и пик для воспрои�
     evaluate(archive, "2026-11-20", t)
       .map((p) => p.status)
       .slice(0, 3);
-  assert.deepEqual(states(725), ["free", "moderate", "high"]);
-  assert.deepEqual(states(780), ["high", "high", "high"]);
-  assert.deepEqual(states(655), ["unknown", "free", "moderate"]);
+  assert.deepEqual(states(725), ["free", "free", "free"]);
+  assert.deepEqual(states(780), ["high", "moderate", "high"]);
+  assert.deepEqual(states(655), ["unknown", "free", "free"]);
   assert.equal(firstPeak(archive, "2026-11-20"), 780);
+});
+
+test("буфеты 2 и 3 не опережают столовые в начале пика и доходят максимум до оранжевого", () => {
+  const canteens = ["canteen", "coffee"];
+  const peakPoints = [...canteens, "rostics"];
+  const buffetCounts = { entrance: [], buffet2: [], buffet3: [] };
+  assert.deepEqual(archive.limits.canteen, archive.limits.coffee);
+  assert.deepEqual(archive.limits.canteen, archive.limits.rostics);
+  for (const day of Object.keys(archive.days)) {
+    const peak = firstPeak(archive, day);
+    assert.notEqual(peak, null, day);
+    assert.deepEqual(
+      evaluate(archive, day, peak).filter(({ status }) => status === "high").map(({ id }) => id),
+      peakPoints,
+      day,
+    );
+    const highSlots = { canteen: 0, coffee: 0 };
+    let canteensPeaked = false;
+    for (let minute = START; minute <= END; minute += STEP) {
+      const lunch = minute >= 760 && minute <= 810;
+      const points = evaluate(archive, day, minute, true);
+      const main = points.filter(({ id }) => canteens.includes(id));
+      canteensPeaked ||= main.every(({ status }) => status === "high");
+      for (const { id, status, count } of points.filter(({ id }) => peakPoints.includes(id))) {
+        if (minute < 760) assert.notEqual(status, "high", `${day}, ${minute}, ${id}`);
+        if (minute >= 780 && minute <= 810) {
+          assert.equal(status, "high", `${day}, ${minute}, ${id}`);
+          if (canteens.includes(id)) assert.ok(count >= 19, `${day}, ${minute}, ${id}`);
+        }
+      }
+      for (const { id, status, synthetic } of points) {
+        if (lunch || synthetic) {
+          assert.ok(status !== "high" || (lunch && peakPoints.includes(id)), `${day}, ${minute}, ${id}`);
+        } else if (buffetCounts[id] && status !== "unknown") {
+          buffetCounts[id].push(status);
+        }
+        if (id === "buffet2" || id === "buffet3") {
+          assert.notEqual(status, "high", `${day}, ${minute}, ${id}`);
+          if (!canteensPeaked && main.some(({ status }) => status === "free")) {
+            assert.equal(status, "free", `${day}, ${minute}, ${id}`);
+          }
+        }
+        if (canteens.includes(id) && status === "high") highSlots[id]++;
+      }
+    }
+    assert.ok(highSlots.canteen >= highSlots.coffee, day);
+  }
+  for (const [id, statuses] of Object.entries(buffetCounts)) {
+    const red = statuses.filter((status) => status === "high").length;
+    assert.ok(statuses.includes("free") && statuses.includes("moderate"), id);
+    if (id === "entrance") assert.ok(red > 0 && red < statuses.length / 10, id);
+  }
+});
+
+test("буфет меняет цвет только после подтверждения соседним замером", () => {
+  const buffet3 = (minute) => evaluate(archive, "2026-11-20", minute).find(({ id }) => id === "buffet3");
+  assert.equal(buffet3(705).status, "free");
+  assert.equal(buffet3(710).status, "free");
+  assert.equal(buffet3(790).status, "free");
+  assert.equal(buffet3(795).status, "moderate");
+  assert.equal(buffet3(800).status, "moderate");
+  assert.equal(buffet3(805).status, "free");
 });
 test("буфеты 2 и 3 корпусов читаются из своих CSV", () => {
   const buffetArchive = historyFromCsv(
@@ -65,8 +135,34 @@ test("буфеты 2 и 3 корпусов читаются из своих CSV"
   const buffet2 = rows.find((p) => p.id === "buffet2");
   const buffet3 = rows.find((p) => p.id === "buffet3");
   assert.equal(buffet2.status, "high");
-  assert.equal(buffet3.status, "high");
-  assert.ok(buffet2.count > 0 && buffet3.count > 0);
+  assert.equal(buffet3.status, "moderate");
+  assert.deepEqual([buffet2.count, buffet3.count], [5, 4]);
+});
+
+test("недавние чеки сильнее влияют на загрузку, а после затишья она снижается", () => {
+  const rows = [
+    "receipt_id,datetime",
+    "a,2026-11-20 12:46:00",
+    "b,2026-11-20 12:47:00",
+    "c,2026-11-20 12:48:00",
+    "d,2026-11-20 12:49:00",
+    "e,2026-11-21 12:56:00",
+    "f,2026-11-21 12:57:00",
+    "g,2026-11-21 12:58:00",
+    "h,2026-11-21 12:59:00",
+  ].join("\n");
+  const history = demoHistoryFromCsv(
+    "point_id,high_from_load_score,free_through_load_score\ncanteen,5,2.25",
+    rows,
+  );
+  const first = evaluate(history, "2026-11-20", 780, true)[0];
+  const burst = evaluate(history, "2026-11-21", 780, true)[0];
+  const later = evaluate(history, "2026-11-21", 790, true)[0];
+  const quiet = evaluate(history, "2026-11-21", 795, true)[0];
+  assert.deepEqual([first.count, burst.count, later.count, quiet.count], [4, 4, 4, 0]);
+  assert.deepEqual([first.status, burst.status, later.status, quiet.status], [
+    "moderate", "high", "moderate", "free",
+  ]);
 });
 test("каждый чек один раз, окно открыто слева, одинаковые ID в разных кафе независимы", () => {
   const header = "receipt_id,datetime,dish\n";
@@ -156,20 +252,20 @@ test("дата и блюдо одновременно меняют выручк�
   const all = dayStats(data, "2026-11-09");
   assert.deepEqual(
     [all.revenue, all.sold, all.discarded, all.wasteCost],
-    [12531, 81, 30, 2398],
+    [35764, 232, 51, 4093],
   );
   const dish = dayStats(data, "2026-11-20", "Котлета с пюре");
   assert.deepEqual(
     [dish.revenue, dish.sold, dish.discarded, dish.wasteCost],
-    [3401, 19, 19, 1767],
+    [10203, 57, 33, 3069],
   );
   const salad = dayStats(data, "2026-11-09", "Овощной салат");
   assert.equal(salad.wasteCost, 0);
   assert.deepEqual(Object.fromEntries(salad.soldByDish), {
-    "Овощной салат": 18, "Паста с курицей": 21, "Котлета с пюре": 26, Борщ: 16,
+    "Овощной салат": 53, "Паста с курицей": 60, "Котлета с пюре": 73, Борщ: 46,
   });
   assert.deepEqual(Object.fromEntries(salad.discardedByDish), {
-    "Котлета с пюре": 10, Борщ: 12, "Паста с курицей": 8, "Овощной салат": 0,
+    "Котлета с пюре": 17, Борщ: 20, "Паста с курицей": 14, "Овощной салат": 0,
   });
   assert.equal(dayStats(data, "2026-12-01").wasteCost, null);
 });
@@ -250,6 +346,61 @@ test("кабинет собирает все пять точек и раздел
   assert.ok(buffet2Stats.wasteCost > 0);
 });
 
+test("учебные списания двух точек покрывают весь архив и сходятся с продажами еды", () => {
+  const sales = source("adjacent_cafes_transactions");
+  const estimates = [
+    ["entrance", "buffet_building_5_production_estimate"],
+    ["coffee", "cafeteria_building_25_production_estimate"],
+  ];
+  for (const [id, file] of estimates) {
+    const data = dashboardFromCsv(source(file), sales, id, {
+      filterLocation: true,
+      estimatedProduction: true,
+    });
+    assert.equal(data.estimatedProduction, true);
+    assert.equal(data.dates.length, 15);
+    assert.equal(data.waste.byDay.size, data.salesByDay.size);
+    for (const date of data.dates) {
+      const stats = dayStats(data, date);
+      assert.equal(stats.discardedByDish.length, 5);
+      assert.ok(stats.discarded > 0 && stats.wasteCost > 0);
+      assert.equal(stats.prepared, stats.preparedSold + stats.discarded);
+      assert.ok(stats.sold > stats.preparedSold);
+      for (const [dish, discarded] of stats.discardedByDish) {
+        const dishStats = dayStats(data, date, dish);
+        assert.equal(dishStats.prepared, dishStats.sold + discarded);
+      }
+      assert.equal(dayStats(data, date, "Капучино").discarded, null);
+    }
+  }
+});
+
+test("на каждом дне продажи двух столовых выше остальных точек, производственные балансы сходятся", () => {
+  const sources = [
+    ["canteen", "cafeteria", "cafeteria_production"],
+    ["coffee", "adjacent_cafes", "cafeteria_building_25_production_estimate"],
+    ["entrance", "adjacent_cafes", "buffet_building_5_production_estimate"],
+    ["buffet2", "buffet_building_2", "buffet_building_2_production"],
+    ["buffet3", "buffet_building_3", "buffet_building_3_production"],
+    ["rostics", "rostics", "rostics_production"],
+    ["khlebnitsa", "khlebnitsa", "khlebnitsa_production"],
+    ["doner", "doner", "doner_production"],
+  ];
+  const locations = sources.map(([id, sales, production]) =>
+    dashboardFromCsv(source(production), source(sales + "_transactions"), id, {
+      filterLocation: sales === "adjacent_cafes",
+    }),
+  );
+  for (const date of Object.keys(archive.days)) {
+    const [main, building25, ...other] = locations.map((location) => dayStats(location, date));
+    assert.ok(main.sold >= building25.sold, date);
+    assert.ok(other.every(({ sold }) => sold < building25.sold), date);
+    for (const stats of [main, building25, ...other]) {
+      assert.equal(stats.prepared, stats.preparedSold + stats.discarded, date);
+    }
+  }
+});
+
 test("продажи для сравнения со списаниями не включают напитки", () => {
   const data = dashboardFromCsv(
     source("buffet_building_3_production"),
@@ -257,16 +408,16 @@ test("продажи для сравнения со списаниями не в
     "buffet3",
   );
   const stats = dayStats(data, "2026-11-27", "", "buffet3");
-  assert.equal(stats.sold, 149);
-  assert.equal(stats.prepared, 102);
-  assert.equal(stats.discarded, 16);
-  assert.equal(stats.preparedSold, 86);
+  assert.equal(stats.sold, 68);
+  assert.equal(stats.prepared, 46);
+  assert.equal(stats.discarded, 7);
+  assert.equal(stats.preparedSold, 39);
   assert.equal(stats.preparedSold, stats.prepared - stats.discarded);
 
   const drink = dayStats(data, "2026-11-27", "Чай чёрный", "buffet3");
-  assert.equal(drink.sold, 35);
+  assert.equal(drink.sold, 15);
   assert.equal(drink.prepared, null);
-  assert.equal(drink.preparedSold, 35);
+  assert.equal(drink.preparedSold, 15);
 });
 
 const syntheticIds = ["rostics", "khlebnitsa", "doner"];

@@ -136,6 +136,7 @@ export function dashboardFromCsv(
   const dishes = new Set([...waste.dishes, ...dishNames]);
   return {
     pointId,
+    estimatedProduction: Boolean(options.estimatedProduction),
     waste,
     salesByDay,
     dates: [...new Set([...waste.dates, ...salesByDay.keys()])].sort(),
@@ -163,11 +164,15 @@ const DASHBOARD_SOURCES = [
   {
     pointId: "entrance",
     transactions: "adjacent_cafes_transactions.csv",
+    production: "buffet_building_5_production_estimate.csv",
+    estimatedProduction: true,
     filterLocation: true,
   },
   {
     pointId: "coffee",
     transactions: "adjacent_cafes_transactions.csv",
+    production: "cafeteria_building_25_production_estimate.csv",
+    estimatedProduction: true,
     filterLocation: true,
   },
   {
@@ -211,6 +216,7 @@ export async function fetchDashboard(signal) {
       byFile[source.transactions],
       source.pointId,
       {
+        estimatedProduction: source.estimatedProduction,
         filterLocation: source.filterLocation,
       },
     ),

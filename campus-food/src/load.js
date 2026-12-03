@@ -71,6 +71,9 @@ export const STATUS = {
 export const START = 600;
 export const END = 930;
 export const STEP = 5;
+const RECEIPT_WINDOW = 15;
+const LUNCH_START = 12 * 60 + 40;
+const LUNCH_END = 13 * 60 + 30;
 export const MAX_AGE = 120_000;
 export const clock = (minute) =>
   [Math.floor(minute / 60), minute % 60]
@@ -131,16 +134,22 @@ function readFile(text, cafeteria, days) {
     receipts.set(id, Math.min(t, receipts.get(id) ?? t));
   }
 }
-function sample(times, minute) {
-  if (!times?.length || minute < times[0] || minute > times.at(-1)) return null;
+function sample(times, minute, showCooldown = false) {
+  if (!times?.length || minute < times[0]) return null;
+  const last = times.at(-1);
+  if (showCooldown ? minute >= last + RECEIPT_WINDOW : minute > last) return null;
+
   let count = 0,
+    recent = 0,
     latest = null;
   for (const t of times) {
     if (t > minute) break;
     latest = t;
-    if (t > minute - 15) count++;
+    if (t > minute - RECEIPT_WINDOW) count++;
+    if (t > minute - STEP) recent++;
   }
-  return { count, latest };
+  // Double the weight of the last five minutes and keep a steady flow on the 15-minute scale.
+  return { count, latest, load: (count + recent) * 0.75 };
 }
 export function historyFromCsv(canteen, ...cafes) {
   const days = {};
@@ -153,7 +162,7 @@ export function historyFromCsv(canteen, ...cafes) {
       points[id] = times;
       for (let t = START; t <= END; t += STEP) {
         const obs = sample(times, t);
-        if (obs) values[id].push(obs.count);
+        if (obs) values[id].push(obs.load);
       }
     }
   }
@@ -168,10 +177,77 @@ export function historyFromCsv(canteen, ...cafes) {
   }
   return { days, limits };
 }
+
+function loadStatus(load, low, high) {
+  if (load <= low) return "free";
+  return load >= high ? "high" : "moderate";
+}
+
+function demoPointStatuses(days, id, { low, high }, outsideHigh) {
+  const statusesByDay = {};
+  for (const [day, points] of Object.entries(days)) {
+    const times = points[id];
+    if (!times?.length) continue;
+
+    const statuses = {};
+    let status;
+    let previous;
+    let previousHigh;
+    for (let minute = START; minute <= END; minute += STEP) {
+      const obs = sample(times, minute, true);
+      if (!obs) continue;
+
+      const lunch = minute >= LUNCH_START && minute <= LUNCH_END;
+      const currentHigh = lunch ? high : outsideHigh;
+      const observed = loadStatus(obs.load, low, currentHigh);
+      if (!status) status = observed === "high" ? "moderate" : observed;
+      else if (observed === previous || (currentHigh > previousHigh && status === "high")) status = observed;
+      previous = observed;
+      previousHigh = currentHigh;
+      statuses[minute] = status;
+    }
+    statusesByDay[day] = statuses;
+  }
+  return statusesByDay;
+}
+
+export function demoHistoryFromCsv(thresholds, ...transactions) {
+  const history = historyFromCsv(...transactions);
+  const [header, ...records] = csvRows(thresholds);
+  const pointIndex = header?.indexOf("point_id") ?? -1;
+  const limitColumn = (name, legacyName) =>
+    header?.findIndex((column) => column === name || column === legacyName) ?? -1;
+  const highIndex = limitColumn("high_from_load_score", "high_from_receipts_15m");
+  if (pointIndex < 0 || highIndex < 0) throw new Error("Проверьте заголовок порогов демо");
+  const freeIndex = limitColumn("free_through_load_score", "free_through_receipts_15m");
+  const outsideIndex = limitColumn("high_outside_lunch_from_load_score", "high_outside_lunch_from_receipts_15m");
+  const demoStatuses = {};
+
+  for (const record of records) {
+    const id = record[pointIndex]?.trim();
+    const free = record[freeIndex]?.trim();
+    const outside = record[outsideIndex]?.trim();
+    if (!Object.hasOwn(history.limits, id)) throw new Error("Неизвестная точка демо: " + id);
+
+    const low = free ? Number(free) : history.limits[id].low;
+    const high = Number(record[highIndex]);
+    const outsideHigh = outside ? Number(outside) : null;
+    if (!Number.isFinite(low) || low < 0 || !Number.isFinite(high) || high <= low ||
+        (outsideHigh !== null && (!Number.isFinite(outsideHigh) || outsideHigh <= low))) {
+      throw new Error("Некорректные пороги загрузки для точки " + id);
+    }
+    history.limits[id] = { low, high };
+    if (outsideHigh !== null) {
+      demoStatuses[id] = demoPointStatuses(history.days, id, history.limits[id], outsideHigh);
+    }
+  }
+  return { ...history, demoStatuses };
+}
+
 export function evaluate(history, day, minute, fill = false) {
   return POINTS.map((point) => {
     const times = history?.days[day]?.[point.id];
-    const obs = sample(times, minute);
+    const obs = sample(times, minute, fill);
     if (!obs) {
       if (fill && times?.length)
         return {
@@ -184,8 +260,8 @@ export function evaluate(history, day, minute, fill = false) {
       return { ...point, status: "unknown", count: null, updated: null };
     }
     const { low, high } = history.limits[point.id];
-    const status =
-      obs.count <= low ? "free" : obs.count >= high ? "high" : "moderate";
+    const status = history.demoStatuses?.[point.id]?.[day]?.[minute] ??
+      loadStatus(obs.load, low, high);
     return {
       ...point,
       status,
@@ -229,7 +305,13 @@ export function liveRows(payload, now = Date.now()) {
     };
   });
 }
-async function fetchTransactions(signal) {
+async function fetchCsv(file, signal) {
+  const response = await fetch(import.meta.env.BASE_URL + "data/" + file, { signal });
+  if (!response.ok) throw new Error("Не удалось загрузить CSV: " + file);
+  return response.text();
+}
+
+function fetchTransactions(signal) {
   const files = [
     "cafeteria_transactions.csv",
     "adjacent_cafes_transactions.csv",
@@ -237,18 +319,14 @@ async function fetchTransactions(signal) {
     "buffet_building_3_transactions.csv",
     ...POINTS.filter(({ synthetic }) => synthetic).map(({ id }) => id + "_transactions.csv"),
   ];
-  return Promise.all(
-    files.map(async (file) => {
-      const response = await fetch(import.meta.env.BASE_URL + "data/" + file, {
-        signal,
-      });
-      if (!response.ok) throw new Error("Не удалось загрузить CSV");
-      return response.text();
-    }),
-  );
+  return Promise.all(files.map((file) => fetchCsv(file, signal)));
 }
 export async function fetchHistory(signal) {
-  return historyFromCsv(...await fetchTransactions(signal));
+  const [thresholds, transactions] = await Promise.all([
+    fetchCsv("demo_load_thresholds.csv", signal),
+    fetchTransactions(signal),
+  ]);
+  return demoHistoryFromCsv(thresholds, ...transactions);
 }
 
 export function menusFromCsv(canteen, ...cafes) {
@@ -295,10 +373,13 @@ export async function fetchMenus(signal) {
   return menusFromCsv(...await fetchTransactions(signal));
 }
 export function firstPeak(history, day) {
-  // The demo's "all points overloaded" moment covers the five campus venues;
-  // the three nearby venues have their own synthetic profiles.
+  const peakPoints = ["canteen", "coffee"];
+  if (history?.days[day]?.rostics?.length) peakPoints.push("rostics");
   for (let t = START; t <= END; t += STEP) {
-    if (evaluate(history, day, t).every((p) => p.synthetic || p.status === "high")) return t;
+    const points = evaluate(history, day, t).filter(({ id }) =>
+      peakPoints.includes(id),
+    );
+    if (points.every(({ status }) => status === "high")) return t;
   }
   return null;
 }
