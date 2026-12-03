@@ -1,14 +1,12 @@
 import React, { useState } from "react";
-import { POINTS } from "./load.js";
 import "./entry.css";
 
 export default function EntryScreen({ onEnter }) {
   const [role, setRole] = useState("student");
-  const [pointId, setPointId] = useState(POINTS[0].id);
 
   function submit(event) {
     event.preventDefault();
-    onEnter(role === "student" ? "#/student" : "#/admin/" + pointId);
+    onEnter(role === "student" ? "#/student" : "#/admin/canteen");
   }
 
   return (
@@ -82,21 +80,6 @@ export default function EntryScreen({ onEnter }) {
             </label>
           </fieldset>
 
-          {role === "admin" && (
-            <label className="entry-field">
-              <span>Заведение</span>
-              <select
-                value={pointId}
-                onChange={(event) => setPointId(event.target.value)}
-              >
-                {POINTS.map((point, index) => (
-                  <option key={point.id} value={point.id}>
-                    №{index + 1} · {point.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
 
           <button type="submit" className="entry-submit">
             Продолжить
