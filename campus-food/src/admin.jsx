@@ -53,6 +53,10 @@ function DayMetrics({ stats }) {
       <div>
         <dt>Продано порций</dt>
         <dd>{count(stats.sold)}</dd>
+        {stats.sold !== null && stats.preparedSold !== null &&
+          stats.preparedSold < stats.sold && (
+            <small>в т.ч. {stats.sold - stats.preparedSold} без приготовления</small>
+          )}
       </div>
       <div>
         <dt>Средний чек</dt>
@@ -61,6 +65,10 @@ function DayMetrics({ stats }) {
       <div>
         <dt>Приготовлено</dt>
         <dd>{stats.prepared === null ? "Нет данных" : stats.prepared + " порц."}</dd>
+        {stats.prepared !== null && stats.preparedSold !== null &&
+          stats.preparedSold !== stats.sold && (
+            <small>из них продано {stats.preparedSold}</small>
+          )}
       </div>
     </dl>
   );
@@ -223,31 +231,6 @@ function DemandSummary({ stats }) {
   );
 }
 
-function MappingPanel({ mapping }) {
-  if (!mapping?.length) return null;
-  return (
-    <section className="admin-card admin-summary admin-mapping" aria-labelledby="mapping-title">
-      <h2 id="mapping-title">Соответствия меню</h2>
-      <p>Похожие блюда в столовой и на выбранной точке.</p>
-      <div className="admin-demand-groups">
-        {mapping.map((row) => (
-          <div className="admin-demand-group" key={row.cafeteriaDish + row.cafeDish}>
-            <h3>{row.cafeteriaDish}</h3>
-            <div className="admin-demand-dish">
-              <dl>
-                <div>
-                  <dt>Альтернатива</dt>
-                  <dd>{row.cafeDish}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function AdminDashboard({ pointId, onPointChange, onExit }) {
   const point = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
   const [data, setData] = useState(null);
@@ -383,8 +366,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
               <RevenuePanel stats={stats} />
               <DemandSummary stats={stats} />
               <DishPortionsPanel stats={stats} />
-              <PortionsPanel sold={stats.sold} discarded={stats.discarded} />
-              <MappingPanel mapping={stats.menuMapping} />
+              <PortionsPanel sold={stats.preparedSold ?? stats.sold} discarded={stats.discarded} />
             </div>
           </>
         )}

@@ -121,22 +121,6 @@ function salesFromCsv(text, pointId, filterLocation = false) {
   return { salesByDay, dishNames };
 }
 
-function parseMapping(text) {
-  if (!text) return null;
-  const [header, ...records] = csvRows(text);
-  const cafeteriaDishIndex = header?.indexOf("cafeteria_dish") ?? -1;
-  const cafeDishIndex = header?.indexOf("cafe_dish") ?? -1;
-  if ([cafeteriaDishIndex, cafeDishIndex].includes(-1)) {
-    throw new Error("Проверьте заголовок соответствий меню");
-  }
-  return records
-    .map((row) => ({
-      cafeteriaDish: row[cafeteriaDishIndex]?.trim() ?? "",
-      cafeDish: row[cafeDishIndex]?.trim() ?? "",
-    }))
-    .filter((row) => row.cafeteriaDish && row.cafeDish);
-}
-
 export function dashboardFromCsv(
   production,
   transactions,
@@ -156,7 +140,6 @@ export function dashboardFromCsv(
     salesByDay,
     dates: [...new Set([...waste.dates, ...salesByDay.keys()])].sort(),
     dishes: [...dishes].sort((a, b) => a.localeCompare(b, "ru")),
-    menuMapping: parseMapping(options.mapping),
   };
 }
 
@@ -168,12 +151,6 @@ export function mergeDashboards(dashboards) {
     dishes: [...new Set(dashboards.flatMap((data) => data.dishes))].sort((a, b) =>
       a.localeCompare(b, "ru"),
     ),
-    menuMapping: points[POINTS[0].id]?.menuMapping ?? null,
-    menuMappings: Object.fromEntries(
-      dashboards
-        .filter((data) => data.menuMapping)
-        .map((data) => [data.pointId, data.menuMapping]),
-    ),
   };
 }
 
@@ -182,7 +159,6 @@ const DASHBOARD_SOURCES = [
     pointId: "canteen",
     transactions: "cafeteria_transactions.csv",
     production: "cafeteria_production.csv",
-    mapping: "menu_mapping.csv",
   },
   {
     pointId: "entrance",
@@ -198,21 +174,19 @@ const DASHBOARD_SOURCES = [
     pointId: "buffet2",
     transactions: "buffet_building_2_transactions.csv",
     production: "buffet_building_2_production.csv",
-    mapping: "buffet_building_2_menu_mapping.csv",
   },
   {
     pointId: "buffet3",
     transactions: "buffet_building_3_transactions.csv",
     production: "buffet_building_3_production.csv",
-    mapping: "buffet_building_3_menu_mapping.csv",
   },
 ];
 
 export async function fetchDashboard(signal) {
   const files = [
     ...new Set(
-      DASHBOARD_SOURCES.flatMap(({ transactions, production, mapping }) =>
-        [transactions, production, mapping].filter(Boolean),
+      DASHBOARD_SOURCES.flatMap(({ transactions, production }) =>
+        [transactions, production].filter(Boolean),
       ),
     ),
   ];
@@ -233,7 +207,6 @@ export async function fetchDashboard(signal) {
       source.pointId,
       {
         filterLocation: source.filterLocation,
-        mapping: source.mapping ? byFile[source.mapping] : null,
       },
     ),
   );
@@ -263,18 +236,23 @@ export function dishDemand(soldByDish, discardedByDish) {
 export function dayStats(data, date, dish, pointId = POINTS[0].id) {
   const source = data?.points?.[pointId] ?? data;
   const sales = source?.salesByDay?.get(date);
+  const dayWriteoffs = source?.waste?.byDay?.get(date);
   const halfHourlySales = Array(48).fill(0);
   const soldByDish = new Map();
   const receiptIds = new Set();
   let first = halfHourlySales.length;
   let last = -1;
   let sold = 0;
+  let preparedSold = 0;
   let revenue = 0;
   let allRevenue = 0;
   for (const row of sales ?? []) {
     soldByDish.set(row.dish, (soldByDish.get(row.dish) ?? 0) + row.quantity);
     if (row.receiptId) receiptIds.add(row.receiptId);
     allRevenue += row.revenue;
+    // Напитки продаются, но не готовятся: со списаниями сравниваем
+    // только блюда, которые в этот день были в производстве.
+    if (dayWriteoffs?.has(row.dish)) preparedSold += row.quantity;
     if (dish && row.dish !== dish) continue;
     first = Math.min(first, row.halfHour);
     last = Math.max(last, row.halfHour);
@@ -282,7 +260,6 @@ export function dayStats(data, date, dish, pointId = POINTS[0].id) {
     halfHourlySales[row.halfHour] += row.revenue;
     sold += row.quantity;
   }
-  const dayWriteoffs = source?.waste?.byDay?.get(date);
   const entries = [...(dayWriteoffs ?? [])];
   const writeoffs = entries
     .filter(([name]) => !dish || name === dish)
@@ -312,13 +289,13 @@ export function dayStats(data, date, dish, pointId = POINTS[0].id) {
     receipts: sales ? receiptIds.size : null,
     averageCheck: sales && receiptIds.size ? allRevenue / receiptIds.size / 100 : null,
     prepared,
+    preparedSold: sales && dayWriteoffs ? (dish ? sold : preparedSold) : null,
     writeoffRate: prepared ? discarded / prepared : null,
     discarded,
     wasteCost:
       writeoffs.length && writeoffs.every(({ cost }) => cost !== null)
         ? writeoffs.reduce((sum, row) => sum + row.cost, 0) / 100
         : null,
-    menuMapping: source?.menuMapping ?? data?.menuMapping ?? null,
     dishes: source?.dishes ?? data?.dishes ?? [],
   };
 }
