@@ -28,6 +28,8 @@ const icons = {
   "Пиццерия": Pizza,
   "Фастфуд": Burger,
   "Пекарня": Baguette,
+  "Ресторан": Utensils,
+  "Кафе": Coffee,
 };
 
 const nearbyTypes = {

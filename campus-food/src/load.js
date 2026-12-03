@@ -183,7 +183,7 @@ export function evaluate(history, day, minute, fill = false) {
         };
       return { ...point, status: "unknown", count: null, updated: null };
     }
-    const { low, high } = history.limits[point.synthetic ? "canteen" : point.id];
+    const { low, high } = history.limits[point.id];
     const status =
       obs.count <= low ? "free" : obs.count >= high ? "high" : "moderate";
     return {
@@ -251,11 +251,6 @@ export async function fetchHistory(signal) {
   return historyFromCsv(...await fetchTransactions(signal));
 }
 
-const donerMenuItems = new Map([
-  { name: "Ролл с курицей", price: 179 },
-  { name: "Сэндвич с курицей", price: 169 },
-].map((dish) => [dish.name.toLowerCase(), dish]));
-
 export function menusFromCsv(canteen, ...cafes) {
   const menus = Object.fromEntries(POINTS.map(({ id }) => [id, new Map()]));
   for (const [text, fixedPoint] of [
@@ -282,17 +277,11 @@ export function menusFromCsv(canteen, ...cafes) {
       const time = record[timeIndex];
       if (!point || !name || !value || !Number.isFinite(price) || price < 0 || !time)
         continue;
-      const donerDish = donerMenuItems.get(name.toLowerCase());
-      if (donerDish && point.id !== "doner") continue;
-      const menuName = donerDish?.name ?? name;
       const menu = menus[point.id];
-      if (!menu.has(menuName) || time > menu.get(menuName).time) {
-        menu.set(menuName, { name: menuName, price, time });
+      if (!menu.has(name) || time > menu.get(name).time) {
+        menu.set(name, { name, price, time });
       }
     }
-  }
-  for (const dish of donerMenuItems.values()) {
-    if (!menus.doner.has(dish.name)) menus.doner.set(dish.name, dish);
   }
   return Object.fromEntries(
     Object.entries(menus).map(([id, menu]) => [
@@ -306,6 +295,8 @@ export async function fetchMenus(signal) {
   return menusFromCsv(...await fetchTransactions(signal));
 }
 export function firstPeak(history, day) {
+  // The demo's "all points overloaded" moment covers the five campus venues;
+  // the three nearby venues have their own synthetic profiles.
   for (let t = START; t <= END; t += STEP) {
     if (evaluate(history, day, t).every((p) => p.synthetic || p.status === "high")) return t;
   }

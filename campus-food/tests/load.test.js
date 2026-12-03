@@ -28,7 +28,7 @@ const archive = historyFromCsv(
   source("buffet_building_3_transactions"),
 );
 
-test("ролл и сэндвич с курицей показываются только в меню Донера", () => {
+test("меню собираются из чеков каждой точки", () => {
   const menus = menusFromCsv(
     source("cafeteria_transactions"),
     source("adjacent_cafes_transactions"),
@@ -38,14 +38,10 @@ test("ролл и сэндвич с курицей показываются то
     source("khlebnitsa_transactions"),
     source("doner_transactions"),
   );
-  for (const [name, price] of [["Ролл с курицей", 179], ["Сэндвич с курицей", 169]]) {
-    const venues = Object.keys(menus).filter((id) =>
-      menus[id].some((dish) => dish.name.toLowerCase() === name.toLowerCase()),
-    );
-    assert.deepEqual(venues, ["doner"]);
-    assert.equal(menus.doner.find((dish) => dish.name === name).price, price);
-  }
+  assert.ok(menus.canteen.some(({ name }) => name === "Борщ"));
   assert.ok(menus.rostics.some(({ name }) => name === "Твистер с курицей"));
+  assert.ok(menus.doner.some(({ name }) => name === "Донер с курицей"));
+  assert.ok(menus.khlebnitsa.length > 0);
 });
 
 test("три состояния в архиве и пик для воспроизведения", () => {
