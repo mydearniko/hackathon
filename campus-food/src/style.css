@@ -70,129 +70,46 @@ button:disabled {
   width: calc(100% - clamp(40px, 8.5vw, 150px));
   margin: 0 auto;
 }
-.top {
-  background: #fff;
-  border-bottom: 1px solid var(--line);
-}
-.header-inner {
-  height: 67px;
-  display: flex;
-  align-items: center;
-  gap: clamp(35px, 6vw, 92px);
-}
-.brand {
+.mode-toggle {
   display: inline-flex;
   align-items: center;
-  font-size: 22px;
-  font-weight: 770;
-  letter-spacing: -1.3px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.brand-light {
-  color: #60896b;
-}
-.logo {
-  width: 37px;
-  height: 37px;
-  border-radius: 11px;
-  background: var(--forest);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  margin-right: 10px;
-}
-.header-inner nav {
-  display: flex;
-  align-self: stretch;
-  gap: 30px;
-}
-.header-inner nav > * {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 550;
-  background: none;
+  gap: 5px;
+  flex: none;
+  min-height: 36px;
+  padding: 0;
   border: 0;
-  text-decoration: none;
-  padding: 3px 1px 0;
-  color: #626d65;
-  border-bottom: 3px solid transparent;
-  transition:
-    color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease),
-    opacity var(--motion-fast) var(--motion-ease);
-}
-.header-inner nav > *:hover {
-  color: var(--forest);
-}
-.header-inner nav > *:active {
-  opacity: 0.65;
-}
-.header-inner nav > .active {
-  border-color: var(--forest);
-  color: var(--forest);
-}
-.mode-toggle,
-.header-inner nav > .mode-toggle {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid #e6d9b6;
-  border-radius: 999px;
-  background: #fbf4e2;
-  color: #6d5520;
-  font-size: 13px;
-  font-weight: 620;
-  white-space: nowrap;
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
+  background: none;
+  color: #536157;
+  font-size: 11px;
+  font-weight: 580;
+  transition: color var(--motion-fast) var(--motion-ease);
 }
 .mode-toggle:hover,
-.header-inner nav > .mode-toggle:hover {
-  background: #f6ecd3;
-  border-color: #d9c79a;
-  color: #5c471a;
+.mode-toggle[aria-checked="true"] {
+  color: var(--forest);
 }
-.mode-toggle:active,
-.header-inner nav > .mode-toggle:active {
-  transform: translateY(1px);
+.mode-toggle-track {
+  width: 24px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #748176;
+  transition: background-color var(--motion-ui) var(--motion-ease);
 }
-.mode-toggle[aria-expanded="true"],
-.mode-toggle[aria-pressed="true"],
-.header-inner nav > .mode-toggle[aria-expanded="true"],
-.header-inner nav > .mode-toggle[aria-pressed="true"] {
+.mode-toggle-track::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--motion-ui) var(--motion-ease);
+}
+.mode-toggle[aria-checked="true"] .mode-toggle-track {
   background: var(--forest);
-  border-color: var(--forest);
-  color: #fff;
 }
-.mode-toggle[aria-expanded="true"]:hover,
-.mode-toggle[aria-pressed="true"]:hover,
-.header-inner nav > .mode-toggle[aria-expanded="true"]:hover,
-.header-inner nav > .mode-toggle[aria-pressed="true"]:hover {
-  background: #173e2c;
-  border-color: #173e2c;
-  color: #fff;
-}
-.header-inner > .mode-toggle {
-  margin-left: auto;
-}
-.header-inner > .mode-toggle + .city {
-  margin-left: 0;
-}
-.city {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 14px;
-  color: #58665c;
+.mode-toggle[aria-checked="true"] .mode-toggle-track::before {
+  transform: translateX(10px);
 }
 .hero {
   display: flex;
@@ -201,20 +118,6 @@ button:disabled {
   gap: 16px;
   padding: 24px 0 25px;
   min-height: 171px;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #526e55;
-  font-weight: 730;
-  font-size: 11px;
-  letter-spacing: 1.75px;
-}
-.eyebrow span {
-  width: 22px;
-  height: 2px;
-  background: #819b79;
 }
 .hero h1 {
   font-size: clamp(37px, 3.8vw, 60px);
@@ -233,9 +136,8 @@ button:disabled {
   line-height: 1.5;
 }
 .hero-art {
-  width: clamp(235px, 26vw, 385px);
+  width: clamp(150px, 18vw, 240px);
   height: auto;
-  mix-blend-mode: multiply;
   margin-right: 12px;
 }
 .panel {
@@ -283,8 +185,7 @@ button:disabled {
 .section-title,
 .demo-heading,
 .near-title,
-.places-heading,
-.dialog-head {
+.places-heading {
   display: flex;
   align-items: center;
 }
@@ -329,6 +230,12 @@ h2 {
   font-size: 19px;
   letter-spacing: -0.7px;
   font-weight: 670;
+}
+.map-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
 }
 .approx {
   display: inline-flex;
@@ -926,20 +833,6 @@ h2 {
     height var(--motion-fast) var(--motion-ease),
     opacity var(--motion-fast) var(--motion-ease);
 }
-footer.wrap {
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 17px 0 22px;
-  color: #748074;
-  font-size: 12px;
-}
-footer span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 .demo-wrap,
 .nearby-wrap {
   display: grid;
@@ -1000,85 +893,6 @@ footer span {
 .nearby a:active {
   opacity: 0.65;
 }
-dialog p {
-  line-height: 1.6;
-  color: var(--muted);
-}
-dialog {
-  width: min(440px, 92vw);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 24px;
-  color: var(--ink);
-  opacity: 0;
-  transform: translateY(6px) scale(0.985);
-  transition:
-    opacity var(--motion-ui) var(--motion-ease),
-    transform var(--motion-ui) var(--motion-ease);
-}
-dialog[open] {
-  opacity: 1;
-  transform: none;
-}
-dialog::backdrop {
-  background: #17291f65;
-  opacity: 0;
-  transition: opacity var(--motion-ui) var(--motion-ease);
-}
-dialog[open]::backdrop {
-  opacity: 1;
-}
-@starting-style {
-  dialog[open] {
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-  }
-  dialog[open]::backdrop {
-    opacity: 0;
-  }
-}
-@supports (transition-behavior: allow-discrete) and (overlay: auto) {
-  dialog {
-    transition:
-      opacity var(--motion-ui) var(--motion-ease),
-      transform var(--motion-ui) var(--motion-ease),
-      display var(--motion-ui) allow-discrete,
-      overlay var(--motion-ui) allow-discrete;
-  }
-  dialog::backdrop {
-    transition:
-      opacity var(--motion-ui) var(--motion-ease),
-      display var(--motion-ui) allow-discrete,
-      overlay var(--motion-ui) allow-discrete;
-  }
-}
-.dialog-head {
-  justify-content: space-between;
-}
-.dialog-head button {
-  border: 0;
-  border-radius: 8px;
-  background: #f2f5ee;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
-}
-.dialog-head button:hover {
-  background: #e6ece0;
-}
-.dialog-head button:active {
-  transform: scale(0.94);
-}
-dialog h3 {
-  font-size: 16px;
-}
-dialog p:last-child {
-  margin-bottom: 0;
-}
 @media (min-width: 1500px) {
   .hero {
     min-height: 190px;
@@ -1133,7 +947,7 @@ dialog p:last-child {
 }
 @media (max-width: 800px) {
   .hero-art {
-    width: 25vw;
+    width: 20vw;
   }
   .hero h1 {
     font-size: 39px;
@@ -1165,73 +979,14 @@ dialog p:last-child {
   .legend {
     justify-content: space-between;
   }
-  .header-inner {
-    gap: 32px;
-  }
-  .header-inner nav {
-    gap: 20px;
-  }
 }
 @media (max-width: 620px) {
   .wrap {
     width: calc(100% - 28px);
   }
-  .header-inner {
-    height: 55px;
-    gap: 0;
-  }
-  .brand {
-    font-size: 20px;
-  }
-  .logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    margin-right: 8px;
-  }
-  .logo svg {
-    width: 20px;
-  }
-  .header-inner nav {
-    margin-left: auto;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-  }
-  .header-inner nav .active {
-    display: none;
-  }
-  .header-inner nav button {
-    border: 0;
-    padding: 8px;
-    font-size: 13px;
-  }
-  .mode-toggle,
-  .header-inner nav > .mode-toggle {
-    padding: 6px 10px;
-    font-size: 12px;
-    gap: 5px;
-  }
-  .header-inner > .mode-toggle {
-    margin-left: 6px;
-  }
-  .mode-toggle svg,
-  .header-inner nav > .mode-toggle svg {
-    width: 15px;
-    height: 15px;
-  }
-  .header-inner nav > button:not(.mode-toggle) {
-    padding: 8px 7px;
-    font-size: 12px;
-    gap: 5px;
-  }
-  .city {
-    display: none;
-  }
   .hero {
     padding: 18px 0;
     min-height: 104px;
-    position: relative;
   }
   .hero h1 {
     font-size: clamp(29px, 7vw, 39px);
@@ -1244,20 +999,15 @@ dialog p:last-child {
     max-width: 285px;
   }
   .hero-art {
-    width: 20%;
+    width: 64px;
     margin: 0;
-    max-height: 58px;
-  }
-  .eyebrow {
-    font-size: 9px;
-    letter-spacing: 1px;
-  }
-  .eyebrow span {
-    width: 14px;
   }
   .map-heading {
     min-height: 47px;
     padding: 0 11px;
+  }
+  .map-heading-actions .approx {
+    display: none;
   }
   .student-status {
     padding: 0 11px 8px;
@@ -1432,12 +1182,6 @@ dialog p:last-child {
   .near-title p {
     font-size: 12px;
   }
-  footer.wrap {
-    align-items: flex-start;
-    gap: 6px;
-    flex-wrap: wrap;
-    font-size: 11px;
-  }
   .select-box select {
     font-size: 16px;
   }
@@ -1445,43 +1189,7 @@ dialog p:last-child {
     right: 7px;
   }
 }
-@media (max-width: 440px) {
-  .header-inner nav > button:not(.mode-toggle) {
-    font-size: 0;
-    gap: 0;
-    padding: 8px;
-  }
-  .header-inner nav > button:not(.mode-toggle) svg {
-    width: 19px;
-    height: 19px;
-  }
-}
 @media (max-width: 370px) {
-  .brand {
-    font-size: 18px;
-    letter-spacing: -1px;
-  }
-  .logo {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    margin-right: 7px;
-  }
-  .logo svg {
-    width: 18px;
-    height: 18px;
-  }
-  .mode-toggle,
-  .header-inner nav > .mode-toggle {
-    padding: 5px 8px;
-    font-size: 11px;
-    gap: 4px;
-  }
-  .mode-toggle svg,
-  .header-inner nav > .mode-toggle svg {
-    width: 13px;
-    height: 13px;
-  }
   .hero-art {
     display: none;
   }
@@ -1601,17 +1309,7 @@ dialog p:last-child {
   transform: translate(-50%, -50%);
   white-space: nowrap;
 }
-.hero-art {
-  filter: brightness(1.055);
-}
 @media (max-width: 620px) {
-  .hero-art {
-    width: 63px;
-    height: 63px;
-    max-height: none;
-    object-fit: cover;
-    object-position: 100% 50%;
-  }
   .badge {
     font-size: 12px;
   }
