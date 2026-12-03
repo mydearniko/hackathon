@@ -1,0 +1,184 @@
+export const POINTS = [
+  { id: "canteen", name: "Столовая", type: "Горячие обеды" },
+  { id: "entrance", name: "Кафе у входа", type: "Кафе" },
+  { id: "coffee", name: "Кофейня в корпусе Б", type: "Кофейня" },
+];
+export const STATUS = {
+  free: "Свободно",
+  moderate: "Умеренно",
+  high: "Высокая загрузка",
+  unknown: "Нет свежих данных",
+};
+export const START = 600;
+export const END = 930;
+export const STEP = 5;
+export const MAX_AGE = 120_000;
+export const clock = (minute) =>
+  [Math.floor(minute / 60), minute % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+export const emptyRows = () =>
+  POINTS.map((p) => ({ ...p, status: "unknown", count: null, updated: null }));
+
+// The supplied files are UTF-8 CSV. Support escaped quotes and commas in dish names.
+function csvRows(text) {
+  const rows = [];
+  let row = [],
+    field = "",
+    quoted = false;
+  const source = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"') {
+      if (quoted && source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (c === "," && !quoted) {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" && !quoted) {
+      row.push(field.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      field = "";
+    } else field += c;
+  }
+  if (field || row.length) rows.push([...row, field.replace(/\r$/, "")]);
+  if (quoted) throw new Error("Незакрытые кавычки в CSV");
+  return rows;
+}
+
+function readFile(text, cafeteria, days) {
+  const [header, ...records] = csvRows(text);
+  const idIndex = header?.indexOf("receipt_id"),
+    timeIndex = header?.indexOf("datetime"),
+    locIndex = header?.indexOf("location");
+  if (idIndex < 0 || timeIndex < 0 || (!cafeteria && locIndex < 0))
+    throw new Error("Проверьте заголовок CSV");
+  for (const record of records) {
+    const id = record[idIndex];
+    const stamp = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):\d{2}$/.exec(
+      record[timeIndex],
+    );
+    const point = cafeteria
+      ? POINTS[0]
+      : POINTS.find((p) => p.name === record[locIndex]);
+    if (!id || !stamp || !point) continue;
+    const [, day, hour, minute] = stamp;
+    const t = Number(hour) * 60 + Number(minute);
+    const locations = (days[day] ??= {});
+    const receipts = (locations[point.id] ??= new Map());
+    receipts.set(id, Math.min(t, receipts.get(id) ?? t));
+  }
+}
+function sample(times, minute) {
+  if (!times?.length || minute < times[0] || minute > times.at(-1)) return null;
+  let count = 0,
+    latest = null;
+  for (const t of times) {
+    if (t > minute) break;
+    latest = t;
+    if (t > minute - 15) count++;
+  }
+  return { count, latest };
+}
+export function historyFromCsv(canteen, cafes) {
+  const days = {};
+  readFile(canteen, true, days);
+  readFile(cafes, false, days);
+  const values = Object.fromEntries(POINTS.map((p) => [p.id, []]));
+  for (const points of Object.values(days)) {
+    for (const [id, receipts] of Object.entries(points)) {
+      const times = [...receipts.values()].sort((a, b) => a - b);
+      points[id] = times;
+      for (let t = START; t <= END; t += STEP) {
+        const obs = sample(times, t);
+        if (obs) values[id].push(obs.count);
+      }
+    }
+  }
+  const limits = {};
+  for (const [id, counts] of Object.entries(values)) {
+    counts.sort((a, b) => a - b);
+    const low = counts[Math.floor(counts.length * 0.4)] ?? 0;
+    limits[id] = {
+      low,
+      high: Math.max(low + 1, counts[Math.floor(counts.length * 0.8)] ?? 1),
+    };
+  }
+  return { days, limits };
+}
+export function evaluate(history, day, minute) {
+  return POINTS.map((point) => {
+    const obs = sample(history?.days[day]?.[point.id], minute);
+    if (!obs)
+      return { ...point, status: "unknown", count: null, updated: null };
+    const { low, high } = history.limits[point.id];
+    const status =
+      obs.count <= low ? "free" : obs.count >= high ? "high" : "moderate";
+    return {
+      ...point,
+      status,
+      count: obs.count,
+      updated: clock(minute),
+      lastReceipt: clock(obs.latest),
+    };
+  });
+}
+const observationTime = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Saratov",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function liveRows(payload, now = Date.now()) {
+  const records = Array.isArray(payload?.points) ? payload.points : [];
+  return emptyRows().map((p) => {
+    const matches = records.filter((record) => record?.id === p.id);
+    const r = matches[0];
+    const stamp =
+      typeof r?.observedAt === "string" &&
+      /(?:Z|[+-]\d\d:\d\d)$/.test(r.observedAt)
+        ? Date.parse(r.observedAt)
+        : NaN;
+    if (matches.length !== 1 || !Number.isFinite(stamp) || stamp > now) return p;
+    const updated = observationTime.format(stamp);
+    if (now - stamp > MAX_AGE || !["free", "moderate", "high"].includes(r.status)) {
+      return { ...p, updated };
+    }
+    return {
+      ...p,
+      status: r.status,
+      count:
+        Number.isInteger(r.receipts15m) && r.receipts15m >= 0
+          ? r.receipts15m
+          : null,
+      updated,
+    };
+  });
+}
+export async function fetchHistory(signal) {
+  const files = [
+    "cafeteria_transactions.csv",
+    "adjacent_cafes_transactions.csv",
+  ];
+  const texts = await Promise.all(
+    files.map(async (file) => {
+      const response = await fetch(import.meta.env.BASE_URL + "data/" + file, {
+        signal,
+      });
+      if (!response.ok) throw new Error("Не удалось загрузить CSV");
+      return response.text();
+    }),
+  );
+  return historyFromCsv(...texts);
+}
+export function firstPeak(history, day) {
+  for (let t = START; t <= END; t += STEP) {
+    if (evaluate(history, day, t).every((p) => p.status === "high")) return t;
+  }
+  return null;
+}
