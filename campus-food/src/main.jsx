@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  UtensilsCrossed,
-  Coffee,
-  Sandwich,
   Info,
   SlidersHorizontal,
   CalendarDays,
@@ -12,12 +9,10 @@ import {
   Play,
   Pause,
   Repeat2,
-  ChartNoAxesColumnIncreasing,
   History,
   Map as MapIcon,
   X,
   Store,
-  ChevronRight,
 } from "lucide-react";
 import {
   STATUS,
@@ -35,7 +30,6 @@ import { CampusMap, geo, nearbyPlaces } from "./map.jsx";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
-const icons = { canteen: UtensilsCrossed, entrance: Sandwich, coffee: Coffee };
 const api = import.meta.env.VITE_LIVE_API_URL?.trim();
 const INITIAL_MINUTE = 725;
 const DEMO_STEP_MS = 650;
@@ -54,15 +48,6 @@ const dateLabel = (day) =>
       year: "numeric",
     })
     .replace(/\s*г\.$/, "");
-function Badge({ status }) {
-  return (
-    <span className={"badge " + status}>
-      <i />
-      {STATUS[status]}
-    </span>
-  );
-}
-
 function Timeline({ history, day, minute, playhead, change }) {
   const values = useMemo(
     () =>
@@ -249,62 +234,6 @@ function DemoPanel({
     </section>
   );
 }
-function Card({ point, history, day, minute, show, live }) {
-  const Icon = icons[point.id];
-  const series = live
-    ? []
-    : Array.from(
-        { length: 12 },
-        (_, i) =>
-          evaluate(history, day, minute - (11 - i) * 5).find(
-            (p) => p.id === point.id,
-          )?.count,
-      );
-  const max = Math.max(1, ...series.map((v) => v ?? 0));
-  return (
-    <button
-      className={"place panel " + point.id}
-      onClick={() => show(point.id)}
-      aria-label={
-        point.name + ", " + STATUS[point.status] + ". Показать на карте"
-      }
-    >
-      <div className="place-top">
-        <span className="food-icon">
-          <Icon size={23} />
-        </span>
-        <div>
-          <h3>{point.name}</h3>
-          <span className="place-type">{point.type}</span>
-        </div>
-        <ChevronRight className="card-chevron" size={16} />
-      </div>
-      <Badge status={point.status} />
-      <div className="card-foot">
-        <span>
-          Чеков за 15 мин <b>{point.count ?? "—"}</b>
-        </span>
-        {!live && (
-          <div
-            className={"mini-bars " + point.status}
-            title="Динамика чеков за последний час"
-            aria-hidden="true"
-          >
-            {series.map((n, i) => (
-              <i
-                key={i}
-                style={{
-                  height: n == null ? "1px" : 3 + (n / max) * 16 + "px",
-                  opacity: n == null ? 0.18 : 1,
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </button>
-  );
-}
 function Nearby() {
   const places = nearbyPlaces();
   return (
@@ -369,8 +298,6 @@ function App() {
   const [minute, setMinute] = useState(INITIAL_MINUTE);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [focus, setFocus] = useState(null);
-  const mapSection = useRef(null);
   const demoPanel = useRef(null);
   const demoHeading = useRef(null);
   const modeToggle = useRef(null);
@@ -464,14 +391,12 @@ function App() {
     setPlaying(false);
     setError(false);
     demoPosition.current = minute;
-    setFocus(null);
     setMode("demo");
   }
   function closeDemo(restoreFocus = true) {
     setPlaying(false);
     setPaused((p) => p || playing);
     demoPosition.current = minute;
-    setFocus(null);
     returnFocus.current = restoreFocus;
     setMode("student");
   }
@@ -500,15 +425,6 @@ function App() {
   function chooseDay(value) {
     chooseMinute(minute);
     setDay(value);
-  }
-  function show(id) {
-    setFocus({ id });
-    mapSection.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-      block: "center",
-    });
   }
   const rows = demoMode ? evaluate(history, day, minute) : live.rows;
   const allHigh = rows.every((p) => p.status === "high");
@@ -553,7 +469,6 @@ function App() {
         </div>
         <section
           className="map-panel panel"
-          ref={mapSection}
           aria-label="Карта кампуса"
         >
           <div className="map-heading">
@@ -588,7 +503,7 @@ function App() {
                 : "Живые данные не подключены. Показаны точки без оценки загрузки."}
             </p>
           )}
-          <CampusMap rows={rows} focus={focus} demo={demoMode} />
+          <CampusMap rows={rows} demo={demoMode} />
           <div className="legend" aria-label="Условные обозначения">
             {Object.entries(STATUS).map(([key, v]) => (
               <span className={key} key={key}>
@@ -607,31 +522,6 @@ function App() {
             <Nearby />
           </div>
         </div>
-        <section className="places">
-          <div className="places-heading">
-            <div className="section-title">
-              <h2>Точки питания</h2>
-              <span className="counter">3</span>
-            </div>
-            <span className="metric">
-              <ChartNoAxesColumnIncreasing size={16} />
-              Оценка загрузки по чекам
-            </span>
-          </div>
-          <div className="cards">
-            {rows.map((p) => (
-              <Card
-                point={p}
-                history={history}
-                day={day}
-                minute={minute}
-                show={show}
-                live={!demoMode || !ready}
-                key={p.id}
-              />
-            ))}
-          </div>
-        </section>
       </main>
     </>
   );
