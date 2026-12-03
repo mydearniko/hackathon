@@ -6,12 +6,10 @@ import {
   Info,
   MousePointer2,
   SlidersHorizontal,
-  CalendarDays,
   Clock3,
   ChevronDown,
   Play,
   Pause,
-  Repeat2,
   Map as MapIcon,
   MapPin,
   X,
@@ -274,165 +272,158 @@ function DemoPanel({
   const archiveDates = Object.keys(history?.days ?? {}).sort();
   const forecast = forecastDates(history);
   const ready = Boolean(history && day);
+  const triggerRef = useRef(null);
   return (
-    <section className="panel demo-panel" aria-label="Воспроизведение">
-      <div className="demo-heading">
-        <span className="square" aria-hidden="true">
-          <SlidersHorizontal size={18} />
-        </span>
-        <button
-          type="button"
-          className="demo-switch"
-          role="switch"
-          aria-checked={open}
-          aria-controls="demo-controls"
-          aria-label="Показать элементы управления"
-          onClick={onToggle}
-        >
-          <span aria-hidden="true" />
-        </button>
-      </div>
-      <div
-        className="demo-reveal"
-        data-open={open}
-        id="demo-controls"
-        inert={!open}
-        aria-hidden={!open}
+    <div
+      className="demo-menu"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        event.preventDefault();
+        onToggle();
+        triggerRef.current?.focus({ preventScroll: true });
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        className="demo-trigger"
+        aria-expanded={open}
+        aria-controls="demo-controls"
+        onClick={onToggle}
       >
-        <div className="demo-reveal-inner">
+        <SlidersHorizontal size={15} aria-hidden="true" />
+        Демо
+      </button>
+      <div className="demo-slot">
+        <section
+          id="demo-controls"
+          className="panel demo-panel"
+          aria-label="Демонстрационный режим"
+          hidden={!open}
+        >
           <div className="demo-content">
             {ready ? (
-                <>
-                  <div className="inputs">
-                    <label>
-                      Дата
-                      <div className="select-box">
-                        <CalendarDays aria-hidden="true" />
-                        <select
-                          aria-label="Дата"
-                          value={day}
-                          onChange={(e) => setDay(e.target.value)}
-                        >
-                          <optgroup label="Архив">
-                            {archiveDates.map((v) => (
+              <>
+                <div className="inputs">
+                  <label>
+                    Дата
+                    <div className="select-box">
+                      <select
+                        aria-label="Дата"
+                        value={day}
+                        onChange={(e) => setDay(e.target.value)}
+                      >
+                        <optgroup label="Архив">
+                          {archiveDates.map((v) => (
+                            <option key={v} value={v}>
+                              {dateLabel(v)}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {forecast.length > 0 && (
+                          <optgroup label="Прогноз">
+                            {forecast.map((v) => (
                               <option key={v} value={v}>
-                                {dateLabel(v)}
+                                {dateLabel(v)} · прогноз
                               </option>
                             ))}
                           </optgroup>
-                          {forecast.length > 0 && (
-                            <optgroup label="Прогноз">
-                              {forecast.map((v) => (
-                                <option key={v} value={v}>
-                                  {dateLabel(v)} · прогноз
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                        <ChevronDown aria-hidden="true" />
-                      </div>
-                    </label>
-                    <label>
-                      Время
-                      <div className="select-box">
-                        <Clock3 aria-hidden="true" />
-                        <select
-                          aria-label="Время"
-                          value={minute}
-                          onChange={(e) => setMinute(+e.target.value)}
-                        >
-                          {minutes.map((v) => (
-                            <option key={v} value={v}>
-                              {clock(v)}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown aria-hidden="true" />
-                      </div>
-                    </label>
-                  </div>
-                  <div className="demo-chart">
-                    <div className="chart-label">
-                      <span>Поток чеков</span>
-                      <span>
-                        {isForecastDay(history, day)
-                          ? "Сумма прогноза по точкам"
-                          : "Сумма по точкам с данными"}
-                      </span>
+                        )}
+                      </select>
+                      <ChevronDown aria-hidden="true" />
                     </div>
-                    <Timeline
-                      history={history}
-                      day={day}
-                      minute={minute}
-                      playhead={playhead}
-                      change={setMinute}
-                    />
+                  </label>
+                  <label>
+                    Время
+                    <div className="select-box">
+                      <select
+                        aria-label="Время"
+                        value={minute}
+                        onChange={(e) => setMinute(+e.target.value)}
+                      >
+                        {minutes.map((v) => (
+                          <option key={v} value={v}>
+                            {clock(v)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown aria-hidden="true" />
+                    </div>
+                  </label>
+                </div>
+                <div className="demo-chart">
+                  <div className="chart-label">
+                    <span>Поток чеков</span>
+                    <span>
+                      {isForecastDay(history, day)
+                        ? "Сумма прогноза по точкам"
+                        : "Сумма по точкам с данными"}
+                    </span>
                   </div>
-                  <div className="demo-playback">
-                    <label className="demo-speed">
-                      <span>Скорость</span>
-                      <div className="select-box">
-                  <select
-                    value={speed}
-                    onChange={(e) => setSpeed(Number(e.target.value))}
-                  >
-                          <option value="0.5">0,5×</option>
-                          <option value="1">1×</option>
-                          <option value="1.5">1,5×</option>
-                          <option value="2">2×</option>
-                        </select>
-                        <ChevronDown aria-hidden="true" />
-                      </div>
-                    </label>
-                    <button type="button" className="play" onClick={onPlay}>
-                      <span className="play-icon" aria-hidden="true">
-                        <Pause
-                          className={playing ? "is-on" : ""}
-                          size={17}
-                          fill="currentColor"
-                        />
-                        <Play
-                          className={playing ? "" : "is-on"}
-                          size={16}
-                          fill="currentColor"
-                        />
-                      </span>
-                      {playing
-                        ? "Пауза"
-                        : paused
-                          ? "Продолжить воспроизведение"
-                          : "Запустить воспроизведение"}
-                    </button>
-                    <p className={playing ? "step loop active" : "step loop"}>
-                      <Repeat2 size={15} aria-hidden="true" />
-                      {paused ? "На паузе" : "По кругу"}
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {clock(START)}–{clock(END)}
-                      </span>
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <p className="step" role="status">
-                  {error ? (
-                    <>
-                      <Info size={14} aria-hidden="true" />
-                      Не удалось загрузить исторические данные. Обновите страницу.
-                    </>
-                  ) : (
-                    <>
-                      <Clock3 size={14} aria-hidden="true" />
-                      Загружаем исторические данные…
-                    </>
-                  )}
-                </p>
+                  <Timeline
+                    history={history}
+                    day={day}
+                    minute={minute}
+                    playhead={playhead}
+                    change={setMinute}
+                  />
+                </div>
+                <div className="demo-playback">
+                  <label className="demo-speed">
+                    <span>Скорость</span>
+                    <div className="select-box">
+                      <select
+                        value={speed}
+                        onChange={(e) => setSpeed(Number(e.target.value))}
+                      >
+                        <option value="0.5">0,5×</option>
+                        <option value="1">1×</option>
+                        <option value="1.5">1,5×</option>
+                        <option value="2">2×</option>
+                      </select>
+                      <ChevronDown aria-hidden="true" />
+                    </div>
+                  </label>
+                  <button type="button" className="play" onClick={onPlay}>
+                    <span className="play-icon" aria-hidden="true">
+                      <Pause
+                        className={playing ? "is-on" : ""}
+                        size={17}
+                        fill="currentColor"
+                      />
+                      <Play
+                        className={playing ? "" : "is-on"}
+                        size={16}
+                        fill="currentColor"
+                      />
+                    </span>
+                    {playing
+                      ? "Пауза"
+                      : paused
+                        ? "Продолжить воспроизведение"
+                        : "Запустить демо"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="step" role="status">
+                {error ? (
+                  <>
+                    <Info size={14} aria-hidden="true" />
+                    Не удалось загрузить исторические данные. Обновите страницу.
+                  </>
+                ) : (
+                  <>
+                    <Clock3 size={14} aria-hidden="true" />
+                    Загружаем исторические данные…
+                  </>
+                )}
+              </p>
             )}
           </div>
-        </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }
 class ErrorBoundary extends React.Component {
@@ -611,6 +602,22 @@ function App({ onExit }) {
           <h1><BrandName /></h1>
           <p>{BRAND_TAGLINE}</p>
         </div>
+        <DemoPanel
+          open={demoMode}
+          onToggle={toggleDemo}
+          history={history}
+          day={day}
+          minute={minute}
+          setDay={chooseDay}
+          setMinute={chooseMinute}
+          speed={speed}
+          setSpeed={setSpeed}
+          onPlay={play}
+          playing={playing}
+          paused={paused}
+          playhead={playhead}
+          error={error}
+        />
         <img
           src={import.meta.env.BASE_URL + "logo_small.svg"}
           alt="СГТУ имени Гагарина Ю. А."
@@ -691,22 +698,6 @@ function App({ onExit }) {
         origin={origin}
         arrival={arrival}
         onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
-      />
-      <DemoPanel
-        open={demoMode}
-        onToggle={toggleDemo}
-        history={history}
-        day={day}
-        minute={minute}
-        setDay={chooseDay}
-        setMinute={chooseMinute}
-        speed={speed}
-        setSpeed={setSpeed}
-        onPlay={play}
-        playing={playing}
-        paused={paused}
-        playhead={playhead}
-        error={error}
       />
     </main>
   );

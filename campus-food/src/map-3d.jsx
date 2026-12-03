@@ -45,6 +45,7 @@ export default function CampusMap3D({
     canvasRef = useRef(null),
     popupRef = useRef(null),
     originMarkerRef = useRef(null),
+    originControlRef = useRef(null),
     originRef = useRef(null),
     routeRef = useRef(null),
     pinsRef = useRef(new Map()),
@@ -529,13 +530,25 @@ export default function CampusMap3D({
         onKeyDown={keyDown}
       />
       {origin && (
-        <div className="map-origin-marker" ref={originMarkerRef} hidden>
+        <button
+          type="button"
+          className="map-origin-marker"
+          ref={originMarkerRef}
+          aria-label="Удалить метку «Я здесь»"
+          title="Удалить метку «Я здесь»"
+          onClick={() => {
+            onPlaceOrigin(null);
+            originControlRef.current?.focus({ preventScroll: true });
+          }}
+          hidden
+        >
           <span>Я здесь</span><MapPin size={22} aria-hidden="true" />
-        </div>
+        </button>
       )}
       <div className="map-tools map-tools-3d map-origin-control">
         <button
           type="button"
+          ref={originControlRef}
           disabled={!ready}
           aria-label="Я здесь"
           title="Я здесь"
@@ -560,7 +573,7 @@ export default function CampusMap3D({
                 if (el) pinsRef.current.set(item.key, el);
                 else pinsRef.current.delete(item.key);
               }}
-              className={"map-3d-pin" + (item.alt ? " is-alt" : "")}
+              className={"map-3d-pin " + (item.alt ? "is-alt unknown" : item.point.status)}
               aria-controls="venue-menu"
               aria-expanded={
                 preview?.id === item.key && !isBrief(preview.mode)
@@ -616,14 +629,7 @@ export default function CampusMap3D({
                 }
               }}
             >
-              <span
-                className={
-                  "pin-content" +
-                  (item.alt
-                    ? " unknown"
-                    : " " + item.point.status + " pin-" + item.point.id)
-                }
-              >
+              <span className="pin-content">
                 <span className="pin-symbol">
                   <VenueIcon venue={item.place ?? item.point} />
                 </span>

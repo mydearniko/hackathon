@@ -26,12 +26,12 @@ export function forecastRows(history, day, minute) {
     .sort();
 
   return POINTS.map((point) => {
-    const counts = [];
+    const observations = [];
     for (const date of sources) {
       const observed = sample(history.days[date]?.[point.id], minute);
-      if (observed) counts.push(observed.count);
+      if (observed) observations.push(observed);
     }
-    if (!counts.length) {
+    if (!observations.length) {
       return {
         ...point,
         status: "unknown",
@@ -43,17 +43,21 @@ export function forecastRows(history, day, minute) {
       };
     }
     const count = Math.round(
-      counts.reduce((sum, value) => sum + value, 0) / counts.length,
+      observations.reduce((sum, value) => sum + value.count, 0) /
+        observations.length,
     );
+    const load =
+      observations.reduce((sum, value) => sum + value.load, 0) /
+      observations.length;
     const { low, high } = history.limits[point.id] ?? { low: 0, high: 1 };
     return {
       ...point,
-      status: count <= low ? "free" : count >= high ? "high" : "moderate",
+      status: load <= low ? "free" : load >= high ? "high" : "moderate",
       count,
       updated: null,
       lastReceipt: null,
       forecast: true,
-      samples: counts.length,
+      samples: observations.length,
     };
   });
 }
@@ -61,7 +65,7 @@ export function forecastRows(history, day, minute) {
 export function rowsFor(history, day, minute) {
   return isForecastDay(history, day)
     ? forecastRows(history, day, minute)
-    : evaluate(history, day, minute);
+    : evaluate(history, day, minute, true);
 }
 
 export function arrivalMinutes(route, speed = 80, fallback = 10) {

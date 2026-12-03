@@ -76,13 +76,26 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
   const common = days.filter((day) => history.days[day]?.[pointId]?.length);
   const canteenLimits = history.limits?.[canteen.id] ?? { low: 0, high: 1 };
   const pointLimits = history.limits?.[pointId] ?? { low: 0, high: 1 };
-  const canteenHigh = canteenLimits.high;
-  const cafeHigh = pointLimits.high;
 
   const flow = (id, day, minute) => {
     const observed = sample(history.days?.[day]?.[id], minute);
     return observed ? observed.count : null;
   };
+
+  const countHigh = (id) => {
+    const values = [];
+    for (const day of days) {
+      const times = history.days?.[day]?.[id];
+      for (let minute = START; minute <= END; minute += STEP) {
+        const observed = sample(times, minute);
+        if (observed) values.push(observed.count);
+      }
+    }
+    values.sort((a, b) => a - b);
+    return values.length ? values[Math.floor(values.length * 0.8)] ?? 1 : 1;
+  };
+  const canteenHigh = countHigh(canteen.id);
+  const cafeHigh = countHigh(pointId);
 
   const heat = (id) => {
     const matrix = [];

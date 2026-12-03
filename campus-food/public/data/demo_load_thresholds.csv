@@ -1,0 +1,9 @@
+point_id,high_from_load_score,free_through_load_score,high_outside_lunch_from_load_score
+canteen,5,2.25,
+coffee,5,2.25,
+entrance,21,1.5,3.75
+buffet2,14,5.25,14
+buffet3,14,5.25,14
+rostics,5,2.25,19
+khlebnitsa,8,,
+doner,5,,
