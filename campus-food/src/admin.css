@@ -443,7 +443,7 @@
   font-weight: 620;
   white-space: nowrap;
 }
-.is-spinning {
+.admin-spinning {
   animation: admin-spin 0.9s linear infinite;
 }
 @keyframes admin-spin {
@@ -452,7 +452,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-spinning {
+  .admin-spinning {
     animation: none;
   }
 }

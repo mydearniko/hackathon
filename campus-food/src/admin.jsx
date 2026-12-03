@@ -11,7 +11,8 @@ import {
   Store,
   WalletCards,
 } from "lucide-react";
-import { POINTS, adminStats, fetchAdminData } from "./load.js";
+import { POINTS } from "./load.js";
+import { adminStats, fetchAdminData } from "./admin-data.js";
 import "./admin.css";
 
 const rubles = new Intl.NumberFormat("ru-RU", {
@@ -338,7 +339,7 @@ export default function AdminDashboard({ pointId, onPointChange, onExit }) {
           </section>
         ) : !stats ? (
           <section className="admin-loading" role="status">
-            <RefreshCw size={18} className="is-spinning" aria-hidden="true" />
+            <RefreshCw size={18} className="admin-spinning" aria-hidden="true" />
             Загружаем чеки, производство и меню…
           </section>
         ) : (

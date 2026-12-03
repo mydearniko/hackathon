@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Utensils,
@@ -33,7 +33,7 @@ import { useLive } from "./useLive.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap } from "./map.jsx";
 import EntryScreen from "./entry.jsx";
-import AdminDashboard from "./admin.jsx";
+const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
@@ -647,11 +647,19 @@ function Root() {
   if (!route) return <EntryScreen onEnter={navigate} />;
   if (route.role === "admin") {
     return (
-      <AdminDashboard
-        pointId={route.point}
-        onPointChange={(point) => navigate("#/admin/" + point)}
-        onExit={() => navigate("#/")}
-      />
+      <Suspense
+        fallback={
+          <div style={{ padding: 40, fontSize: 13, color: "#5f6a61" }}>
+            Загрузка кабинета…
+          </div>
+        }
+      >
+        <AdminDashboard
+          pointId={route.point}
+          onPointChange={(point) => navigate("#/admin/" + point)}
+          onExit={() => navigate("#/")}
+        />
+      </Suspense>
     );
   }
   return <App onExit={() => navigate("#/")} />;

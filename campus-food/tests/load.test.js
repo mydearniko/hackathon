@@ -6,10 +6,9 @@ import {
   evaluate,
   firstPeak,
   liveRows,
-  adminDataFromCsv,
-  adminStats,
   MAX_AGE,
 } from "../src/load.js";
+import { adminDataFromCsv, adminStats } from "../src/admin-data.js";
 const source = (name) =>
   readFileSync(
     new URL("../public/data/" + name + ".csv", import.meta.url),
