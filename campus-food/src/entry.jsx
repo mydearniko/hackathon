@@ -75,7 +75,7 @@ export default function EntryScreen({ onEnter }) {
               />
               <span>
                 <strong>Администратор</strong>
-                <small>Выручка, чеки, блюда и списания</small>
+                <small>Выручка, проданные порции и списания</small>
               </span>
             </label>
           </fieldset>

@@ -62,7 +62,7 @@ export const emptyRows = () =>
   POINTS.map((p) => ({ ...p, status: "unknown", count: null, updated: null }));
 
 // The supplied files are UTF-8 CSV. Support escaped quotes and commas in dish names.
-function csvRows(text) {
+export function csvRows(text) {
   const rows = [];
   let row = [],
     field = "",
