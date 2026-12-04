@@ -433,7 +433,8 @@
   touch-action: manipulation;
   filter: drop-shadow(0 1px 2px #173a4270);
 }
-.map-origin-marker[hidden] {
+.map-origin-marker[hidden],
+.map-3d[data-picking-origin="true"] .map-origin-marker {
   display: none;
 }
 .map-origin-marker span {
