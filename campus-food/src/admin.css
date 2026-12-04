@@ -355,6 +355,12 @@
 .admin-discarded {
   --series: var(--discarded);
 }
+.admin-total {
+  font-weight: 600;
+}
+.admin-total::before {
+  background: transparent;
+}
 .admin-portion-legend small {
   text-align: right;
   font-size: 12px;

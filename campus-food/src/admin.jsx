@@ -194,6 +194,10 @@ function PortionsPanel({ sold, discarded }) {
         </div>
       </div>
       <ul className="admin-portion-legend" aria-live="polite">
+        <li className="admin-total">
+          <span>Всего</span><strong>{total ?? "Нет данных"}</strong>
+          <small>{total ? "100%" : "—"}</small>
+        </li>
         <li className="admin-sold">
           <span>Продано</span><strong>{sold ?? "Нет данных"}</strong>
           <small>{total ? roundedShare + "%" : "—"}</small>
