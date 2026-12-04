@@ -1176,9 +1176,6 @@ h2 {
   width: 21px;
   height: 21px;
 }
-.moderate .pin-symbol {
-  color: var(--ink);
-}
 .pin-label {
   position: absolute;
   left: 50%;
