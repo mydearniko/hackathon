@@ -20,8 +20,9 @@ const rubles = new Intl.NumberFormat("ru-RU", {
 export function Places({
   rows, menus, averageChecks, budgetLoading, selectedId, onSelect, origin, routes,
 }) {
-  const [sort, setSort] = useState({ mode: "price", direction: "asc" });
+  const [sort, setSort] = useState([{ mode: "price", direction: "asc" }]);
   const [budgetInput, setBudgetInput] = useState("");
+  const activeSort = origin ? sort : sort.filter(({ mode }) => mode !== "distance");
   const enteredBudget = budgetInput.trim();
   const invalidBudget = enteredBudget !== "" &&
     (!/^\d+$/.test(enteredBudget) || !Number.isSafeInteger(Number(enteredBudget)));
@@ -32,31 +33,34 @@ export function Places({
     distance: routes[point.id]?.distance,
   }));
   const budgetAvailable = venues.some((point) => Number.isFinite(point.averageCheck));
-  const places = sortPlaces(venues.filter((point) => budget === null ||
-    (Number.isFinite(point.averageCheck) && point.averageCheck <= budget)), sort.mode, sort.direction);
+  const places = venues.filter((point) => budget === null ||
+    (Number.isFinite(point.averageCheck) && point.averageCheck <= budget));
 
   const showAlternatives = budget !== null && places.length === 0;
   const alternatives = showAlternatives
     ? venues.map((point) => ({ ...point, lunch: cheapestLunch(menus?.[point.id]) }))
         .filter((point) => fitsLunchBudget(point.lunch, budget))
     : [];
-  const cards = showAlternatives ? sortPlaces(alternatives, sort.mode, sort.direction) : places;
+  const cards = sortPlaces(showAlternatives ? alternatives : places, activeSort);
 
   function changeSort(mode) {
-    setSort((current) => ({
-      mode,
-      direction: current.mode === mode && current.direction === "asc" ? "desc" : "asc",
-    }));
+    setSort((current) => {
+      const criterion = current.find((item) => item.mode === mode);
+      if (!criterion) return [{ mode, direction: "asc" }, ...current];
+      if (criterion.direction === "desc") return current.filter((item) => item !== criterion);
+      return current.map((item) => item === criterion ? { ...item, direction: "desc" } : item);
+    });
   }
 
   return (
     <section className="campus-places panel" aria-labelledby="places-title">
       <h2 id="places-title" tabIndex={-1}>Точки питания</h2>
       <div className="campus-places-controls">
-        <div className="campus-sort" role="group" aria-label="Сортировка точек питания">
+        <div className="campus-sort" role="group" aria-label="Сортировка точек питания" aria-describedby="campus-sort-note">
           {sortOptions.map(([mode, label]) => {
-            const active = sort.mode === mode;
-            const directionLabel = sort.direction === "asc" ? "по возрастанию" : "по убыванию";
+            const direction = activeSort.find((item) => item.mode === mode)?.direction;
+            const active = Boolean(direction);
+            const directionLabel = direction === "asc" ? "по возрастанию" : "по убыванию";
             return (
               <button
                 type="button"
@@ -69,8 +73,8 @@ export function Places({
               >
                 <span>{label}</span>
                 <span className="campus-sort-arrows" aria-hidden="true">
-                  <ArrowUp size={12} data-current={active && sort.direction === "asc"} />
-                  <ArrowDown size={12} data-current={active && sort.direction === "desc"} />
+                  <ArrowUp size={12} data-current={direction === "asc"} />
+                  <ArrowDown size={12} data-current={direction === "desc"} />
                 </span>
               </button>
             );
@@ -109,6 +113,9 @@ export function Places({
           </div>
         </div>
       </div>
+      <p className="campus-sort-note" id="campus-sort-note">
+        Можно выбрать несколько критериев. Последний включённый становится главным. Нажмите ещё раз, чтобы сменить направление или отключить критерий.
+      </p>
       <p className="lunch-budget-note" id="lunch-budget-note">
         {budgetAvailable ? "Средний чек по покупкам из архива."
           : budgetLoading ? "Загружаем данные о покупках…" : "Нет данных о среднем чеке."}

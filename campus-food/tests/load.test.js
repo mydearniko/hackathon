@@ -97,6 +97,23 @@ test("средний чек учитывает полную покупку, а �
   }
 });
 
+test("несколько критериев сортировки применяются по приоритету и в своём направлении", () => {
+  const places = [
+    { name: "А", status: "free", averageCheck: 200, distance: 300 },
+    { name: "Б", status: "moderate", averageCheck: 100, distance: 500 },
+    { name: "В", status: "free", averageCheck: 150, distance: 400 },
+    { name: "Г", status: "free", averageCheck: 150, distance: 450 },
+    { name: "Д", status: "free", averageCheck: null, distance: 600 },
+  ];
+  const criteria = [
+    { mode: "load", direction: "asc" },
+    { mode: "price", direction: "asc" },
+    { mode: "distance", direction: "desc" },
+  ];
+  assert.deepEqual(sortPlaces(places, criteria).map(({ name }) => name), ["Г", "В", "А", "Д", "Б"]);
+  assert.deepEqual(sortPlaces(places, []).map(({ name }) => name), ["А", "Б", "В", "Г", "Д"]);
+});
+
 test("меню собираются из чеков каждой точки", () => {
   const menus = menusFromCsv(
     source("cafeteria_transactions"),

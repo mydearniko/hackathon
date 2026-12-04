@@ -10,6 +10,7 @@
   padding: 16px;
 }
 .campus-places-origin,
+.campus-sort-note,
 .lunch-budget-note,
 .lunch-budget-result {
   margin: 0;
@@ -19,6 +20,9 @@
 }
 .campus-places-origin {
   margin: 8px 0 12px;
+}
+.campus-sort-note {
+  margin-bottom: 6px;
 }
 .campus-places-controls {
   display: flex;

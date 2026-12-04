@@ -1,4 +1,9 @@
 const rank = { free: 0, moderate: 1, high: 2 };
+const sortValues = {
+  price: (point) => point.averageCheck,
+  distance: (point) => point.distance,
+  load: (point) => rank[point.status],
+};
 const lunchDish = /^(борщ|суп|котлет[аы]|паста|сэндвич|ролл|бургер|стрипсы|твистер|донер|шаурма|самса|лаваш с)(?:[\s,]|$)/iu;
 
 export function cheapestLunch(menu) {
@@ -11,20 +16,21 @@ export function cheapestLunch(menu) {
   return cheapest;
 }
 
-export function sortPlaces(places, mode, direction = "asc") {
-  const value = {
-    price: (point) => point.averageCheck,
-    distance: (point) => point.distance,
-    load: (point) => point.status === "unknown" ? null : rank[point.status],
-  }[mode];
-  const order = direction === "desc" ? -1 : 1;
+export function sortPlaces(places, criteria, direction = "asc") {
+  const rules = Array.isArray(criteria) ? criteria : [{ mode: criteria, direction }];
   return [...places].sort((a, b) => {
-    const first = value(a);
-    const second = value(b);
-    const firstKnown = Number.isFinite(first);
-    const secondKnown = Number.isFinite(second);
-    if (firstKnown !== secondKnown) return firstKnown ? -1 : 1;
-    return (firstKnown ? (first - second) * order : 0) || a.name.localeCompare(b.name, "ru");
+    for (const rule of rules) {
+      const value = sortValues[rule.mode];
+      const first = value(a);
+      const second = value(b);
+      const firstKnown = Number.isFinite(first);
+      const secondKnown = Number.isFinite(second);
+      if (firstKnown !== secondKnown) return firstKnown ? -1 : 1;
+      if (firstKnown && first !== second) {
+        return rule.direction === "desc" ? second - first : first - second;
+      }
+    }
+    return a.name.localeCompare(b.name, "ru");
   });
 }
 
