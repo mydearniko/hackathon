@@ -2,15 +2,15 @@ import React from "react";
 import { ChevronDown } from "lucide-react";
 import { POINTS } from "./load.js";
 
-export function PointSelect({ pointId, onPointChange }) {
+export function PointSelect({ pointId, onPointChange, label = "Заведение" }) {
   return (
     <label className="admin-filter admin-filter-point">
-      <span>Заведение</span>
+      <span>{label}</span>
       <span className="admin-filter-control">
         <select
           value={pointId}
           onChange={(event) => onPointChange?.(event.target.value)}
-          aria-label="Заведение"
+          aria-label={label}
         >
           {POINTS.map((item, index) => (
             <option key={item.id} value={item.id}>

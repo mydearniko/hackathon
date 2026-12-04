@@ -1,19 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { END, POINTS, START } from "./load.js";
 import { PointSelect } from "./point-select.jsx";
 import {
   buildManagerReport,
   buildPrepPlan,
   fetchMappings,
-  mappingFile,
 } from "./manager-data.js";
 import "./manager-report.css";
 
 const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт"];
-const COMPARISON_CAFES = POINTS.filter(
-  ({ id }) => mappingFile(id) === "menu_mapping.csv",
-);
+const HOURS = [10, 11, 12, 13, 14, 15];
+const EMPTY_PAIRS = [];
 const number = (v, digits = 1) =>
   v == null || !Number.isFinite(v)
     ? "—"
@@ -43,7 +40,7 @@ const medianClock = (values) => {
   );
 };
 
-function Heatmap({ name, matrix, max, hours }) {
+function Heatmap({ name, matrix, max, hours = HOURS }) {
   const peak = Math.max(...matrix.flat().filter((v) => v != null), 0);
   return (
     <section className="report-card">
@@ -53,7 +50,10 @@ function Heatmap({ name, matrix, max, hours }) {
       </div>
       <p className="report-hint">Темнее — больше. В клетке — среднее за 15 минут.</p>
       <div className="report-scroll">
-        <table className="heat-grid">
+        <table
+          className="heat-grid"
+          aria-label={`${name}: среднее число чеков за 15 минут`}
+        >
           <thead>
             <tr>
               <th>День</th>
@@ -225,31 +225,26 @@ function PrepPlan({ prep, point }) {
   );
 }
 
-function Rules({ report, fromCanteen, prep, prepPoint }) {
-  const point = report.point;
+function Rules({ point, prep }) {
   return (
     <>
       <div className="report-hero">
         <h1>Рекомендации для управляющего</h1>
-        <p>
-          {fromCanteen ? report.canteen.name + " → " : ""}
-          {point.name}. Приготовление — по последним двум неделям.
-        </p>
+        <p>{point?.name ?? "Заведение"}. Приготовление — по последним двум неделям.</p>
       </div>
 
-      <PrepPlan prep={prep} point={prepPoint} />
-
+      <PrepPlan prep={prep} point={point} />
     </>
   );
 }
 
-function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
+function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
   const profiles = point.profiles ?? [];
   if (!profiles.length) {
     return (
       <section className="report-card peak-profile">
         <div className="report-card-head">
-          <h2>Окно между пиками</h2>
+          <h2>Пики «{base.name}» и «{point.name}»</h2>
           <span>нет данных</span>
         </div>
         <p>Недостаточно общих дней, чтобы построить профиль.</p>
@@ -266,12 +261,12 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
     margin.left + ((minute - START) / (END - START)) * plotWidth;
   const y = (value, max) =>
     margin.top + plotHeight - (value / max) * plotHeight;
-  const maxCanteen = Math.max(
-    ...profiles.map((profile) => profile.canteen ?? 0),
+  const maxBase = Math.max(
+    ...profiles.map((profile) => profile.base ?? 0),
     1,
   );
-  const maxCafe = Math.max(
-    ...profiles.map((profile) => profile.cafe ?? 0),
+  const maxPoint = Math.max(
+    ...profiles.map((profile) => profile.point ?? 0),
     1,
   );
   const path = (key, max) => {
@@ -291,28 +286,28 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
     }
     return d.trim();
   };
-  const canteenX = canteenPeak ? x(minutesOf(canteenPeak)) : null;
-  const cafeX = cafePeak ? x(minutesOf(cafePeak)) : null;
+  const baseX = basePeak ? x(minutesOf(basePeak)) : null;
+  const pointX = pointPeak ? x(minutesOf(pointPeak)) : null;
   const band =
-    canteenX != null && cafeX != null && Math.abs(lag ?? 0) >= 5
+    baseX != null && pointX != null && Math.abs(lag ?? 0) >= 5
       ? {
-          left: Math.min(canteenX, cafeX),
-          width: Math.abs(cafeX - canteenX),
+          left: Math.min(baseX, pointX),
+          width: Math.abs(pointX - baseX),
         }
       : null;
-  const canteenAtPeak = canteenPeak
-    ? profiles.find((profile) => profile.minute === minutesOf(canteenPeak))
-        ?.canteen
+  const baseAtPeak = basePeak
+    ? profiles.find((profile) => profile.minute === minutesOf(basePeak))?.base
     : null;
-  const cafeAtPeak = cafePeak
-    ? profiles.find((profile) => profile.minute === minutesOf(cafePeak))?.cafe
+  const pointAtPeak = pointPeak
+    ? profiles.find((profile) => profile.minute === minutesOf(pointPeak))
+        ?.point
     : null;
   const ticks = [600, 660, 720, 780, 840, 930];
 
   return (
     <section className="report-card peak-profile">
       <div className="report-card-head">
-        <h2>Окно между пиками</h2>
+        <h2>Пики «{base.name}» и «{point.name}»</h2>
         <span>доля от своего пика</span>
       </div>
       <p className="report-hint">
@@ -323,9 +318,9 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
         className="profile-svg"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`Профиль пиков: столовая ${canteenPeak ?? "—"}, кафе ${
-          cafePeak ?? "—"
-        }, разница ${signed(lag)} минут`}
+        aria-label={`Профиль пиков: ${base.name} — ${
+          basePeak ?? "—"
+        }, ${point.name} — ${pointPeak ?? "—"}, разница ${signed(lag)} минут`}
       >
         {[0, 0.5, 1].map((value) => (
           <g key={value}>
@@ -360,46 +355,46 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
             height={plotHeight}
           />
         )}
-        {canteenX != null && (
+        {baseX != null && (
           <line
             className="marker canteen"
-            x1={canteenX}
-            x2={canteenX}
+            x1={baseX}
+            x2={baseX}
             y1={margin.top}
             y2={margin.top + plotHeight}
           />
         )}
-        {cafeX != null && (
+        {pointX != null && (
           <line
             className="marker cafe"
-            x1={cafeX}
-            x2={cafeX}
+            x1={pointX}
+            x2={pointX}
             y1={margin.top}
             y2={margin.top + plotHeight}
           />
         )}
-        <path className="canteen" d={path("canteen", maxCanteen)} />
-        <path className="cafe" d={path("cafe", maxCafe)} />
-        {canteenX != null && canteenAtPeak != null && (
+        <path className="canteen" d={path("base", maxBase)} />
+        <path className="cafe" d={path("point", maxPoint)} />
+        {baseX != null && baseAtPeak != null && (
           <circle
             className="canteen"
-            cx={canteenX}
-            cy={y(canteenAtPeak, maxCanteen)}
+            cx={baseX}
+            cy={y(baseAtPeak, maxBase)}
             r="3.5"
           />
         )}
-        {cafeX != null && cafeAtPeak != null && (
+        {pointX != null && pointAtPeak != null && (
           <circle
             className="cafe"
-            cx={cafeX}
-            cy={y(cafeAtPeak, maxCafe)}
+            cx={pointX}
+            cy={y(pointAtPeak, maxPoint)}
             r="3.5"
           />
         )}
         {lag != null && band && (
           <text
             className="lag-label"
-            x={(canteenX + cafeX) / 2}
+            x={(baseX + pointX) / 2}
             y={margin.top - 6}
             textAnchor="middle"
           >
@@ -410,11 +405,11 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
       <div className="profile-legend">
         <span>
           <i className="canteen" aria-hidden="true" />
-          Столовая
+          А · {base.name}
         </span>
         <span>
           <i className="cafe" aria-hidden="true" />
-          Кафе
+          Б · {point.name}
         </span>
       </div>
       <p className="report-note">{lagText}</p>
@@ -425,17 +420,17 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
             <thead>
               <tr>
                 <th>Дата</th>
-                <th>Максимум столовой</th>
-                <th>Начало пика кафе</th>
+                <th>Максимум · {base.name}</th>
+                <th>Начало пика · {point.name}</th>
                 <th>Лаг, мин</th>
               </tr>
             </thead>
             <tbody>
-              {point.lags.map((value) => (
+              {(point.lags ?? []).map((value) => (
                 <tr key={value.date}>
                   <td>{dateLabel(value.date)}</td>
-                  <td>{value.canteen}</td>
-                  <td>{value.cafe}</td>
+                  <td>{value.base}</td>
+                  <td>{value.point}</td>
                   <td>{signed(value.lag)}</td>
                 </tr>
               ))}
@@ -447,44 +442,76 @@ function PeakProfile({ point, lag, canteenPeak, cafePeak, lagText }) {
   );
 }
 
-function Comparison({ report }) {
+function Comparison({ report, mappingStatus, onRetryMapping }) {
+  const base = report.base;
   const point = report.point;
+  const hours = report.hours ?? HOURS;
+  const heatEntries = Object.entries(point.heat ?? {});
   const max = Math.max(
-    ...Object.values(point.heat).flat(2).filter((v) => v != null),
+    ...heatEntries.flatMap(([, matrix]) =>
+      matrix.flat().filter((v) => v != null),
+    ),
     1,
   );
+  const dishes = point.dishes ?? [];
   const maxDelta = Math.max(
-    ...point.dishes.map((r) => Math.abs(r.delta ?? 0)),
+    ...dishes.map((r) => Math.abs(r.delta ?? 0)),
     0.001,
   );
-  const topDishes = point.dishes.slice(0, 3);
-  const canteenPeak = medianClock(point.lags.map((v) => minutesOf(v.canteen)));
-  const cafePeak = medianClock(point.lags.map((v) => minutesOf(v.cafe)));
+  const topDishes = dishes.slice(0, 3);
+  const basePeak = medianClock(
+    (point.lags ?? [])
+      .map((v) => minutesOf(v.base))
+      .filter((value) => Number.isFinite(value)),
+  );
+  const pointPeak = medianClock(
+    (point.lags ?? [])
+      .map((v) => minutesOf(v.point))
+      .filter((value) => Number.isFinite(value)),
+  );
   const lag = point.medianLag;
+  const [highSamples = 0, otherSamples = 0] = point.samples ?? [];
+  const period =
+    report.period?.length === 2
+      ? ` Период: ${dateLabel(report.period[0])}–${dateLabel(report.period[1])}.`
+      : "";
   const lagText =
     lag == null
-      ? "Недостаточно данных, чтобы сравнить пики."
+      ? `Недостаточно общих дней, чтобы сравнить пики ${base.name} и ${point.name}.`
       : lag > 0
-        ? `Кафе выходит на пик на ${number(lag, 0)} мин позже столовой — это окно для перераспределения.`
+        ? `${point.name} выходит на пик на ${number(
+            lag,
+            0,
+          )} мин позже, чем ${base.name}. Это разница во времени пиков, а не доказательство перехода покупателей.`
         : lag < 0
-          ? `Кафе пикует на ${number(Math.abs(lag), 0)} мин раньше столовой — перераспределение в это окно рискованно.`
-          : "Пики совпадают — свободного окна для перераспределения нет.";
+          ? `${point.name} выходит на пик на ${number(
+              Math.abs(lag),
+              0,
+            )} мин раньше, чем ${base.name}. Это разница во времени пиков, а не доказательство перехода покупателей.`
+          : `Пики ${base.name} и ${point.name} совпадают по времени.`;
   return (
     <>
       <div className="report-hero">
         <h1>Сравнение спроса</h1>
-        <p>Столовая и {point.name}. Учебный архив, местное время.</p>
+        <p>
+          Заведение А — {base.name}, заведение Б — {point.name}. Учебный
+          архив, местное время.{period}
+        </p>
       </div>
 
-      <div className="report-kpis">
+      <div
+        className="report-kpis"
+        role="group"
+        aria-label={`Пики «${base.name}» и «${point.name}»`}
+      >
         <div className="report-kpi">
-          <span>Пик столовой</span>
-          <strong>{canteenPeak ?? "—"}</strong>
+          <span>Пик А · {base.name}</span>
+          <strong>{basePeak ?? "—"}</strong>
           <small>когда больше всего чеков</small>
         </div>
         <div className="report-kpi">
-          <span>Пик кафе</span>
-          <strong>{cafePeak ?? "—"}</strong>
+          <span>Пик Б · {point.name}</span>
+          <strong>{pointPeak ?? "—"}</strong>
           <small>начало пика</small>
         </div>
         <div
@@ -492,57 +519,74 @@ function Comparison({ report }) {
             "report-kpi" +
             (lag > 0 ? " is-accent" : lag < 0 ? " is-warning" : "")
           }
+          aria-label={`Разница пиков «${base.name}» и «${point.name}»`}
         >
-          <span>Разница</span>
+          <span>Разница пиков</span>
           <strong>{signed(lag)} мин</strong>
           <small>
             {lag == null
               ? "нет данных"
               : lag > 0
-                ? "кафе позже"
+                ? `${point.name} позже, чем ${base.name}`
                 : lag < 0
-                  ? "кафе раньше"
+                  ? `${point.name} раньше, чем ${base.name}`
                   : "одновременно"}
           </small>
         </div>
       </div>
       <PeakProfile
+        base={base}
         point={point}
         lag={lag}
-        canteenPeak={canteenPeak}
-        cafePeak={cafePeak}
+        basePeak={basePeak}
+        pointPeak={pointPeak}
         lagText={lagText}
       />
 
       <div className="heat-pair">
-        {Object.entries(point.heat).map(([name, matrix]) => (
+        {heatEntries.map(([name, matrix]) => (
           <Heatmap
             key={name}
             name={name}
             matrix={matrix}
             max={max}
-            hours={report.hours}
+            hours={hours}
           />
         ))}
       </div>
 
       <section className="report-card">
         <div className="report-card-head">
-          <h2>Топ блюд-заместителей</h2>
-          <span>топ-3 · что растёт в пик столовой</span>
+          <h2>Блюда «{point.name}» в пик «{base.name}»</h2>
+          <span>топ-3</span>
         </div>
-        {point.dishes.length > 0 ? (
+        {mappingStatus === "loading" ? (
+          <p role="status">Загружаем таблицу соответствий блюд…</p>
+        ) : mappingStatus === "error" ? (
+          <section className="admin-error" role="alert">
+            <div>
+              <h2>Не удалось загрузить таблицу соответствий</h2>
+              <p>Пики и теплокарты выше построены без неё.</p>
+            </div>
+            <button type="button" onClick={onRetryMapping}>
+              Повторить
+            </button>
+          </section>
+        ) : dishes.length > 0 ? (
           <>
             <p className="report-hint">
-              Разница средних продаж за 15 минут: в пик столовой vs в остальное
-              время.
+              Разница средних продаж за 15 минут в {point.name}: в пик{" "}
+              «{base.name}» и в остальное время. Наблюдаемая разница не
+              доказывает переход покупателей между заведениями.
             </p>
             <div className="report-dishes">
               {topDishes.map((r) => (
                 <div className="report-dish" key={r.source + r.dish}>
                   <div>
                     <strong>{r.dish}</strong>
-                    <small>вместо «{r.source}»</small>
+                    <small>
+                      Пара к «{r.source}» · {base.name} → {point.name}
+                    </small>
                   </div>
                   <span className="lift-track" aria-hidden="true">
                     <i
@@ -560,7 +604,7 @@ function Comparison({ report }) {
                 </div>
               ))}
             </div>
-            {point.dishes.length > topDishes.length && (
+            {dishes.length > topDishes.length && (
               <p className="report-note">
                 Показаны топ-3; остальные пары — в «Как считали».
               </p>
@@ -568,22 +612,23 @@ function Comparison({ report }) {
             <details className="report-details">
               <summary>Как считали</summary>
               <p>
-                Сравниваем {point.samples[0]} пиковых и {point.samples[1]}{" "}
-                остальных интервалов. r — корреляция Пирсона; это связь, а не
-                доказательство перехода.
+                Сравниваем {highSamples} интервалов в пик «{base.name}» и{" "}
+                {otherSamples} в остальное время. r — корреляция Пирсона между
+                потоком «{base.name}» и продажами «{point.name}»; это связь, а
+                не доказательство перехода покупателей.
               </p>
               <div className="report-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th>Блюдо</th>
-                      <th>В пик</th>
-                      <th>Обычно</th>
+                      <th>Блюдо · {point.name}</th>
+                      <th>В пик · {base.name}</th>
+                      <th>Обычно · {base.name}</th>
                       <th>r</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {point.dishes.map((r) => (
+                    {dishes.map((r) => (
                       <tr key={r.dish}>
                         <td>{r.dish}</td>
                         <td>{number(r.high, 2)}</td>
@@ -596,60 +641,30 @@ function Comparison({ report }) {
               </div>
             </details>
             <p className="report-note">
-              Общий обеденный пик тоже влияет на продажи; переход отдельных
-              покупателей по чекам не доказать.
+              Разница может объясняться общим обеденным пиком и другими
+              факторами; по этим данным нельзя утверждать, что гости переходят
+              из «{base.name}» в «{point.name}».
             </p>
           </>
         ) : (
-          <p>Для этой точки нет пар блюд в таблице соответствий.</p>
+          <p>
+            Для пары «{base.name}» и «{point.name}» нет таблицы соответствий
+            блюд. Пики и теплокарты выше построены без неё.
+          </p>
         )}
       </section>
     </>
   );
 }
 
-export function ManagerReport({
+function Recommendations({
   pointId,
   onPointChange,
-  history,
   data,
-  recommendations,
+  dataError,
+  onRetry,
 }) {
-  const [pairs, setPairs] = useState(null);
-  const [pairsPoint, setPairsPoint] = useState(null);
-  const [mappingError, setMappingError] = useState(false);
-  const [compareId, setCompareId] = useState(COMPARISON_CAFES[0]?.id ?? "");
-  const reportPointId = pointId === "canteen" ? compareId : pointId;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setPairs(null);
-    setPairsPoint(reportPointId);
-    setMappingError(false);
-    fetchMappings(reportPointId, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setPairs(rows);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setMappingError(true);
-      });
-    return () => controller.abort();
-  }, [reportPointId]);
-
-  const pointPairs = pairsPoint === reportPointId ? pairs : null;
-  const report = useMemo(
-    () =>
-      history && data && pointPairs
-        ? buildManagerReport({
-            history,
-            dashboard: data,
-            pointId: reportPointId,
-            pairs: pointPairs,
-          })
-        : null,
-    [history, data, reportPointId, pointPairs],
-  );
-  const prepPoint = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
+  const point = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
   const prep = useMemo(
     () => (data ? buildPrepPlan(data, pointId) : null),
     [data, pointId],
@@ -659,55 +674,200 @@ export function ManagerReport({
     <div className="manager-report">
       <div className="report-toolbar">
         <PointSelect pointId={pointId} onPointChange={onPointChange} />
-        {pointId === "canteen" && (
-          <label className="admin-filter">
-            <span>Сравнить с кафе</span>
-            <span className="admin-filter-control">
-              <select
-                value={compareId}
-                onChange={(event) => setCompareId(event.target.value)}
-                aria-label="Сравнить с кафе"
-              >
-                {COMPARISON_CAFES.map((cafe) => (
-                  <option key={cafe.id} value={cafe.id}>
-                    {cafe.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={16} aria-hidden="true" />
-            </span>
-          </label>
-        )}
       </div>
-      {mappingError ? (
+      {dataError ? (
+        <section className="admin-error" role="alert">
+          <div>
+            <h2>Не удалось загрузить данные</h2>
+            <p>Проверьте доступность файлов продаж и списаний.</p>
+          </div>
+          {onRetry && (
+            <button type="button" onClick={onRetry}>
+              Повторить
+            </button>
+          )}
+        </section>
+      ) : !data ? (
+        <p className="admin-loading" role="status">
+          Загружаем данные отчёта…
+        </p>
+      ) : (
+        <Rules point={point} prep={prep} />
+      )}
+    </div>
+  );
+}
+
+function ComparisonPanel({
+  pointId,
+  pair,
+  onPairChange,
+  history,
+  data,
+  dataError,
+  onRetry,
+}) {
+  const baseId = pair?.a ?? pointId ?? POINTS[0]?.id ?? "";
+  const pointBId =
+    pair?.b ??
+    POINTS.find((item) => item.id !== baseId)?.id ??
+    POINTS[0]?.id ??
+    "";
+  const reportKey = baseId + "|" + pointBId;
+  const [mapping, setMapping] = useState({
+    key: "",
+    status: "idle",
+    pairs: null,
+  });
+  const [mappingAttempt, setMappingAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!baseId || !pointBId) return undefined;
+    const controller = new AbortController();
+    setMapping({ key: reportKey, status: "loading", pairs: null });
+    fetchMappings(baseId, pointBId, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) {
+          setMapping({
+            key: reportKey,
+            status: "ready",
+            pairs: Array.isArray(rows) ? rows : [],
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setMapping({ key: reportKey, status: "error", pairs: null });
+        }
+      });
+    return () => controller.abort();
+  }, [baseId, pointBId, reportKey, mappingAttempt]);
+
+  const currentMapping = mapping.key === reportKey ? mapping : null;
+  const mappingStatus =
+    currentMapping?.status === "ready" || currentMapping?.status === "error"
+      ? currentMapping.status
+      : "loading";
+  const pairsForReport =
+    currentMapping?.status === "ready" && currentMapping.pairs?.length > 0
+      ? currentMapping.pairs
+      : EMPTY_PAIRS;
+  const report = useMemo(() => {
+    if (!history || !data || !baseId || !pointBId) {
+      return null;
+    }
+    return buildManagerReport({
+      history,
+      dashboard: data,
+      baseId,
+      pointId: pointBId,
+      pairs: pairsForReport,
+    });
+  }, [
+    history,
+    data,
+    baseId,
+    pointBId,
+    pairsForReport,
+  ]);
+
+  const baseVenue = POINTS.find((item) => item.id === baseId) ?? POINTS[0];
+  const pointVenue =
+    POINTS.find((item) => item.id === pointBId) ?? POINTS[1] ?? POINTS[0];
+
+  function changePairSide(side, id) {
+    if (!onPairChange || !id || id === pair?.[side]) return;
+    const other = side === "a" ? "b" : "a";
+    if (id === pair?.[other]) {
+      onPairChange({ a: pair.b, b: pair.a });
+    } else {
+      onPairChange({ ...pair, [side]: id });
+    }
+  }
+
+  return (
+    <div className="manager-report">
+      <div
+        className="report-toolbar"
+        role="group"
+        aria-label="Пара заведений для сравнения"
+      >
+        <PointSelect
+          label="Заведение А"
+          pointId={baseId}
+          onPointChange={(id) => changePairSide("a", id)}
+        />
+        <PointSelect
+          label="Заведение Б"
+          pointId={pointBId}
+          onPointChange={(id) => changePairSide("b", id)}
+        />
+      </div>
+      {dataError ? (
+        <section className="admin-error" role="alert">
+          <div>
+            <h2>Не удалось загрузить данные</h2>
+            <p>Проверьте доступность файлов продаж и списаний.</p>
+          </div>
+          {onRetry && (
+            <button type="button" onClick={onRetry}>
+              Повторить
+            </button>
+          )}
+        </section>
+      ) : !history || !data ? (
         <>
           <h1>Сравнение спроса</h1>
-          <p>Не удалось загрузить таблицу соответствий блюд.</p>
-        </>
-      ) : !history || !data || !pointPairs ? (
-        <>
-          <h1>
-            {recommendations
-              ? "Рекомендации для управляющего"
-              : "Сравнение спроса"}
-          </h1>
           <p role="status">Загружаем данные отчёта…</p>
         </>
       ) : !report ? (
         <>
           <h1>Сравнение спроса</h1>
-          <p>Для этой точки нет общих дней с столовой.</p>
+          <p>
+            Для пары «{baseVenue.name}» и «{pointVenue.name}» нет общих дней с
+            данными или данных по одному из заведений. Выберите другие
+            заведения.
+          </p>
         </>
-      ) : recommendations ? (
-        <Rules
-          report={report}
-          fromCanteen={pointId === "canteen"}
-          prep={prep}
-          prepPoint={prepPoint}
-        />
       ) : (
-        <Comparison report={report} />
+        <Comparison
+          report={report}
+          mappingStatus={mappingStatus}
+          onRetryMapping={() => setMappingAttempt((value) => value + 1)}
+        />
       )}
     </div>
+  );
+}
+
+export function ManagerReport({
+  recommendations,
+  pointId,
+  onPointChange,
+  history,
+  data,
+  pair,
+  onPairChange,
+  dataError,
+  onRetry,
+}) {
+  return recommendations ? (
+    <Recommendations
+      pointId={pointId}
+      onPointChange={onPointChange}
+      data={data}
+      dataError={dataError}
+      onRetry={onRetry}
+    />
+  ) : (
+    <ComparisonPanel
+      pointId={pointId}
+      pair={pair}
+      onPairChange={onPairChange}
+      history={history}
+      data={data}
+      dataError={dataError}
+      onRetry={onRetry}
+    />
   );
 }

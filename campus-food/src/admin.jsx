@@ -24,6 +24,12 @@ const salesShare = new Intl.NumberFormat("ru-RU", {
   maximumFractionDigits: 1,
 });
 
+function initialPair(pointId) {
+  const base = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
+  const point = POINTS.find((item) => item.id !== base.id) ?? POINTS[0];
+  return { a: base.id, b: point.id };
+}
+
 function FinancialSummary({ revenue, wasteCost }) {
   const revenueAfterWriteoffs = revenue === null || wasteCost === null ? null : revenue - wasteCost;
   return (
@@ -297,6 +303,7 @@ export default function AdminDashboard({ pointId, onPointChange }) {
   const [section, setSection] = useState("Заведение");
   const [dish, setDish] = useState("");
   const [date, setDate] = useState("");
+  const [pair, setPair] = useState(() => initialPair(pointId));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -331,6 +338,13 @@ export default function AdminDashboard({ pointId, onPointChange }) {
   function retry() {
     setError(false);
     setReload((value) => value + 1);
+  }
+
+  function changePair(next) {
+    if (!next || next.a === next.b) return;
+    if (!POINTS.some(({ id }) => id === next.a)) return;
+    if (!POINTS.some(({ id }) => id === next.b)) return;
+    setPair(next);
   }
 
   return (
@@ -416,6 +430,10 @@ export default function AdminDashboard({ pointId, onPointChange }) {
           history={history}
           data={data}
           recommendations={section === "Рекомендации для управляющего"}
+          pair={pair}
+          onPairChange={changePair}
+          dataError={error}
+          onRetry={retry}
         />}
       </div>
     </main>

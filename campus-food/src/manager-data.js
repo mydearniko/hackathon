@@ -45,36 +45,56 @@ function pearson(xs, ys) {
   return xx && yy ? xy / Math.sqrt(xx * yy) : null;
 }
 
-export function mappingFile(pointId) {
-  return MAPPING_FILES[pointId] ?? null;
-}
-
-export async function fetchMappings(pointId, signal) {
-  const file = mappingFile(pointId);
+export async function fetchMappings(baseId, pointId, signal) {
+  const canonical = POINTS[0]?.id;
+  let file = null;
+  let reverse = false;
+  if (baseId === canonical && pointId !== canonical) {
+    file = MAPPING_FILES[pointId] ?? null;
+  } else if (pointId === canonical && baseId !== canonical) {
+    file = MAPPING_FILES[baseId] ?? null;
+    reverse = true;
+  }
   if (!file) return [];
-  const response = await fetch(import.meta.env.BASE_URL + "data/" + file, {
-    signal,
-  });
+  const baseUrl = import.meta.env?.BASE_URL ?? "/";
+  const response = await fetch(baseUrl + "data/" + file, { signal });
   if (!response.ok) throw new Error("Не удалось загрузить " + file);
   const [header, ...rows] = csvRows(await response.text());
   const sourceIndex = header.indexOf("cafeteria_dish");
   const dishIndex = header.indexOf("cafe_dish");
   if (sourceIndex < 0 || dishIndex < 0) return [];
   return rows
-    .map((row) => ({ source: row[sourceIndex], dish: row[dishIndex] }))
+    .map((row) =>
+      reverse
+        ? { source: row[dishIndex], dish: row[sourceIndex] }
+        : { source: row[sourceIndex], dish: row[dishIndex] },
+    )
     .filter((row) => row.source && row.dish);
 }
 
-export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) {
+export function buildManagerReport({
+  history,
+  dashboard,
+  baseId,
+  pointId,
+  pairs = [],
+}) {
+  const base = POINTS.find((item) => item.id === baseId);
   const point = POINTS.find((item) => item.id === pointId);
-  const canteen = POINTS[0];
-  if (!history || !dashboard || !point || point.id === canteen.id) return null;
+  if (!history || !dashboard || !base || !point || base.id === point.id) {
+    return null;
+  }
   const pointData = dashboard.points?.[pointId];
   if (!pointData) return null;
 
   const days = Object.keys(history.days ?? {}).sort();
-  const common = days.filter((day) => history.days[day]?.[pointId]?.length);
-  const canteenLimits = history.limits?.[canteen.id] ?? { low: 0, high: 1 };
+  const common = days.filter(
+    (day) =>
+      history.days[day]?.[base.id]?.length &&
+      history.days[day]?.[pointId]?.length,
+  );
+  if (!common.length) return null;
+  const baseLimits = history.limits?.[base.id] ?? { low: 0, high: 1 };
   const pointLimits = history.limits?.[pointId] ?? { low: 0, high: 1 };
 
   const flow = (id, day, minute) => {
@@ -94,8 +114,8 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
     values.sort((a, b) => a - b);
     return values.length ? values[Math.floor(values.length * 0.8)] ?? 1 : 1;
   };
-  const canteenHigh = countHigh(canteen.id);
-  const cafeHigh = countHigh(pointId);
+  const baseHigh = countHigh(base.id);
+  const pointHigh = countHigh(pointId);
 
   const heat = (id) => {
     const matrix = [];
@@ -125,21 +145,19 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
 
   const profiles = [];
   for (let minute = START; minute <= END; minute += STEP) {
-    const canteenValues = [];
-    const cafeValues = [];
+    const baseValues = [];
+    const pointValues = [];
     for (const day of common) {
-      const canteenValue = flow(canteen.id, day, minute);
-      const cafeValue = flow(pointId, day, minute);
-      if (canteenValue == null || cafeValue == null) continue;
-      canteenValues.push(canteenValue);
-      cafeValues.push(cafeValue);
+      const baseValue = flow(base.id, day, minute);
+      const pointValue = flow(pointId, day, minute);
+      if (baseValue == null || pointValue == null) continue;
+      baseValues.push(baseValue);
+      pointValues.push(pointValue);
     }
     profiles.push({
       minute,
-      canteen: canteenValues.length
-        ? round(mean(canteenValues), 2)
-        : null,
-      cafe: cafeValues.length ? round(mean(cafeValues), 2) : null,
+      base: baseValues.length ? round(mean(baseValues), 2) : null,
+      point: pointValues.length ? round(mean(pointValues), 2) : null,
     });
   }
 
@@ -147,21 +165,21 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
   for (const day of common) {
     const minutes = [];
     for (let minute = START; minute <= END; minute += STEP) {
-      if (flow(canteen.id, day, minute) != null && flow(pointId, day, minute) != null) {
+      if (flow(base.id, day, minute) != null && flow(pointId, day, minute) != null) {
         minutes.push(minute);
       }
     }
     if (minutes.length < 2) continue;
-    const canteenProfile = minutes.map((minute) => flow(canteen.id, day, minute));
-    const cafeProfile = minutes.map((minute) => flow(pointId, day, minute));
-    const canteenPeak = peak(canteenProfile);
-    const cafePeak = peak(cafeProfile);
-    if (!canteenPeak || !cafePeak) continue;
+    const baseProfile = minutes.map((minute) => flow(base.id, day, minute));
+    const pointProfile = minutes.map((minute) => flow(pointId, day, minute));
+    const basePeak = peak(baseProfile);
+    const pointPeak = peak(pointProfile);
+    if (!basePeak || !pointPeak) continue;
     lags.push({
       date: day,
-      canteen: clock(minutes[canteenPeak.apex]),
-      cafe: clock(minutes[cafePeak.start]),
-      lag: minutes[cafePeak.start] - minutes[canteenPeak.apex],
+      base: clock(minutes[basePeak.apex]),
+      point: clock(minutes[pointPeak.start]),
+      lag: minutes[pointPeak.start] - minutes[basePeak.apex],
     });
   }
   const sortedLags = lags.map((row) => row.lag).sort((a, b) => a - b);
@@ -176,11 +194,11 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
     for (let slot = 0; slot < 96; slot++) {
       const minute = slot * 15 + 15;
       if (minute > END) continue;
-      if (flow(canteen.id, day, minute) != null) active.push({ day, slot, minute });
+      if (flow(base.id, day, minute) != null) active.push({ day, slot, minute });
     }
   }
-  const high = active.filter(({ minute, day }) => flow(canteen.id, day, minute) >= canteenHigh);
-  const other = active.filter(({ minute, day }) => flow(canteen.id, day, minute) < canteenHigh);
+  const high = active.filter(({ minute, day }) => flow(base.id, day, minute) >= baseHigh);
+  const other = active.filter(({ minute, day }) => flow(base.id, day, minute) < baseHigh);
 
   const portions = new Map();
   const dishQty = new Map();
@@ -207,7 +225,7 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
         source,
         dish,
         r: pearson(
-          active.map(({ day, minute }) => flow(canteen.id, day, minute)),
+          active.map(({ day, minute }) => flow(base.id, day, minute)),
           active.map(({ day, slot }) => portion(day, slot, dish)),
         ),
         high: highAverage,
@@ -220,98 +238,108 @@ export function buildManagerReport({ history, dashboard, pointId, pairs = [] }) 
     })
     .sort((a, b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity));
 
-  const wasteByDay = dashboard.points?.canteen?.waste?.byDay;
+  const wasteByDay = dashboard.points?.[base.id]?.waste?.byDay;
   const dates = forecastDates(history);
-  const rules = WEEK.map((name, wd) => {
-    const sampleDays = common.filter((day) => weekday(day) === wd);
-    const wasteSample = wasteByDay
-      ? [...wasteByDay.entries()]
-          .filter(([day]) => weekday(day) === wd)
-          .map(([, dishes]) =>
-            [...dishes.values()].reduce((sum, row) => sum + row.portions, 0),
-          )
+  const rules =
+    base.id === POINTS[0].id
+      ? WEEK.map((name, wd) => {
+          const sampleDays = common.filter((day) => weekday(day) === wd);
+          const wasteSample = wasteByDay
+            ? [...wasteByDay.entries()]
+                .filter(([day]) => weekday(day) === wd)
+                .map(([, dishes]) =>
+                  [...dishes.values()].reduce(
+                    (sum, row) => sum + row.portions,
+                    0,
+                  ),
+                )
+            : [];
+          const row = {
+            date: dates[wd],
+            weekday: name,
+            waste: wasteSample.length ? round(mean(wasteSample), 1) : null,
+            transfers: 0,
+            revenue: 0,
+          };
+          if (!sampleDays.length || !pairs.length) return row;
+          const candidates = [];
+          for (let slot = 0; slot < 96; slot++) {
+            const minute = slot * 15 + 15;
+            if (minute > END) continue;
+            const demandValues = sampleDays.map((day) =>
+              flow(base.id, day, minute),
+            );
+            if (demandValues.some((value) => value == null)) continue;
+            const demand = mean(demandValues);
+            if (demand < baseHigh) continue;
+            const cafeValues = sampleDays
+              .map((day) => flow(pointId, day, minute))
+              .filter((value) => value != null);
+            const cafeFlow = cafeValues.length ? mean(cafeValues) : 0;
+            const transfers = Math.floor(
+              Math.min(demand * 0.2, pointHigh - cafeFlow),
+            );
+            if (transfers < 1) continue;
+            const dish = [...pairs]
+              .map((pair) => pair.dish)
+              .sort(
+                (a, b) =>
+                  mean(sampleDays.map((day) => portion(day, slot, b))) -
+                  mean(sampleDays.map((day) => portion(day, slot, a))),
+              )[0];
+            if (!sampleDays.some((day) => portion(day, slot, dish) > 0)) {
+              continue;
+            }
+            const sold = dishQty.get(dish) ?? 0;
+            const price = sold ? (dishRevenue.get(dish) ?? 0) / sold : 0;
+            candidates.push({
+              transfers,
+              demand,
+              slot,
+              dish,
+              revenue: Math.round((price * transfers) / 100),
+            });
+          }
+          if (!candidates.length) return row;
+          candidates.sort(
+            (a, b) =>
+              b.transfers - a.transfers ||
+              b.demand - a.demand ||
+              a.slot - b.slot,
+          );
+          const best = candidates[0];
+          return {
+            ...row,
+            window: clock(best.slot * 15) + "–" + clock(best.slot * 15 + 15),
+            dish: best.dish,
+            transfers: best.transfers,
+            revenue: best.revenue,
+          };
+        })
       : [];
-    const row = {
-      date: dates[wd],
-      weekday: name,
-      waste: wasteSample.length ? round(mean(wasteSample), 1) : null,
-      transfers: 0,
-      revenue: 0,
-    };
-    if (!sampleDays.length || !pairs.length) return row;
-    const candidates = [];
-    for (let slot = 0; slot < 96; slot++) {
-      const minute = slot * 15 + 15;
-      if (minute > END) continue;
-      const demandValues = sampleDays.map((day) => flow(canteen.id, day, minute));
-      if (demandValues.some((value) => value == null)) continue;
-      const demand = mean(demandValues);
-      if (demand < canteenHigh) continue;
-      const cafeValues = sampleDays
-        .map((day) => flow(pointId, day, minute))
-        .filter((value) => value != null);
-      const cafeFlow = cafeValues.length ? mean(cafeValues) : 0;
-      const transfers = Math.floor(
-        Math.min(demand * 0.2, cafeHigh - cafeFlow),
-      );
-      if (transfers < 1) continue;
-      const dish = [...pairs]
-        .map((pair) => pair.dish)
-        .sort(
-          (a, b) =>
-            mean(sampleDays.map((day) => portion(day, slot, b))) -
-            mean(sampleDays.map((day) => portion(day, slot, a))),
-        )[0];
-      if (!sampleDays.some((day) => portion(day, slot, dish) > 0)) continue;
-      const sold = dishQty.get(dish) ?? 0;
-      const price = sold ? (dishRevenue.get(dish) ?? 0) / sold : 0;
-      candidates.push({
-        transfers,
-        demand,
-        slot,
-        dish,
-        revenue: Math.round((price * transfers) / 100),
-      });
-    }
-    if (!candidates.length) return row;
-    candidates.sort(
-      (a, b) =>
-        b.transfers - a.transfers ||
-        b.demand - a.demand ||
-        a.slot - b.slot,
-    );
-    const best = candidates[0];
-    return {
-      ...row,
-      window: clock(best.slot * 15) + "–" + clock(best.slot * 15 + 15),
-      dish: best.dish,
-      transfers: best.transfers,
-      revenue: best.revenue,
-    };
-  });
 
   return {
-    period: [days[0], days.at(-1)],
+    period: [common[0], common.at(-1)],
     hours: HOURS,
-    canteen: {
-      id: canteen.id,
-      name: canteen.name,
-      low: canteenLimits.low,
-      high: canteenHigh,
+    base: {
+      id: base.id,
+      name: base.name,
+      low: baseLimits.low,
+      high: baseHigh,
     },
     point: {
       id: point.id,
       name: point.name,
       csvName: point.csvName,
       heat: {
-        [canteen.name]: heat(canteen.id),
+        [base.name]: heat(base.id),
         [point.name]: heat(point.id),
       },
       profiles,
       lags,
       medianLag,
       samples: [high.length, other.length],
-      limit: cafeHigh,
+      limit: pointHigh,
       low: pointLimits.low,
       dishes,
       rules,

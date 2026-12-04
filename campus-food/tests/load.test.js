@@ -570,3 +570,28 @@ test("учебные профили не совпадают и остаются 
   }
   assert.equal(seenProfiles.size, 45);
 });
+
+test("интервальные сводки считают чеки до границы и показывают статус на ней", () => {
+  const summaries = [
+    ["buffet2", "buffet_building_2"],
+    ["buffet3", "buffet_building_3"],
+    ["rostics", "rostics"],
+    ["khlebnitsa", "khlebnitsa"],
+    ["doner", "doner"],
+  ];
+  const levelByStatus = { free: "low", moderate: "medium", high: "high" };
+  const minute = (stamp) => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16));
+  for (const [id, file] of summaries) {
+    for (const [start, end, , count, level] of csvRows(source(file + "_load_15min")).slice(1)) {
+      const day = start.slice(0, 10);
+      const from = minute(start);
+      const to = minute(end);
+      const label = `${id}, ${start}`;
+      assert.equal(to - from, 15, label);
+      const times = archive.days[day][id];
+      assert.equal(Number(count), times.filter((time) => from <= time && time < to).length, label);
+      const { status } = evaluate(archive, day, to, true).find((point) => point.id === id);
+      assert.equal(level, levelByStatus[status], label);
+    }
+  }
+});
