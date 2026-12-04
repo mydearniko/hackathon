@@ -380,49 +380,50 @@ export default function AdminDashboard({ pointId, onPointChange }) {
             </button>
           ))}
         </nav>
+        {section === "Заведение" && (
+          <div className="admin-title-row">
+            <div>
+              <h1>{point.name}</h1>
+              <p className="admin-subtitle">{point.type}</p>
+              {data?.points[point.id]?.estimatedProduction && (
+                <p className="admin-subtitle">Производство и списания · учебная оценка</p>
+              )}
+            </div>
+            <div className="admin-filters">
+              <PointSelect pointId={point.id} onPointChange={onPointChange} />
+              {stats && (
+                <>
+                  <label className="admin-filter">
+                    <span>Блюдо</span>
+                    <span className="admin-filter-control">
+                      <select value={dish} onChange={(event) => setDish(event.target.value)} aria-label="Блюдо">
+                        <option value="">Все блюда</option>
+                        {dishes.map((name) => <option key={name}>{name}</option>)}
+                      </select>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </span>
+                  </label>
+                  <label className="admin-filter">
+                    <span>Дата</span>
+                    <span className="admin-filter-control">
+                      <select value={selectedDate} onChange={(event) => setDate(event.target.value)} aria-label="Дата">
+                        {dates.map((day) => (
+                          <option key={day} value={day}>{dayLabel(day)}</option>
+                        ))}
+                      </select>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </span>
+                  </label>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <div className="admin-sale-bar">
           <p>Скидки на блюда, которые иначе спишут, показываются студентам в меню заведений.</p>
           <SmartSaleToggle />
         </div>
         {section === "Заведение" ? <>
-        <div className="admin-title-row">
-          <div>
-            <h1>{point.name}</h1>
-            <p className="admin-subtitle">{point.type}</p>
-            {data?.points[point.id]?.estimatedProduction && (
-              <p className="admin-subtitle">Производство и списания · учебная оценка</p>
-            )}
-          </div>
-          <div className="admin-filters">
-            <PointSelect pointId={point.id} onPointChange={onPointChange} />
-            {stats && (
-              <>
-                <label className="admin-filter">
-                  <span>Блюдо</span>
-                  <span className="admin-filter-control">
-                    <select value={dish} onChange={(event) => setDish(event.target.value)} aria-label="Блюдо">
-                      <option value="">Все блюда</option>
-                      {dishes.map((name) => <option key={name}>{name}</option>)}
-                    </select>
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </span>
-                </label>
-                <label className="admin-filter">
-                  <span>Дата</span>
-                  <span className="admin-filter-control">
-                    <select value={selectedDate} onChange={(event) => setDate(event.target.value)} aria-label="Дата">
-                      {dates.map((day) => (
-                        <option key={day} value={day}>{dayLabel(day)}</option>
-                      ))}
-                    </select>
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </span>
-                </label>
-              </>
-            )}
-          </div>
-        </div>
-
         {error ? (
           <section className="admin-error" role="alert">
             <Database size={22} aria-hidden="true" />
