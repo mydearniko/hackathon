@@ -48,7 +48,8 @@ import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
 
-const INITIAL_MINUTE = 725;
+// 14:30 — после обеденного пика: к этому времени уже видна умная распродажа остатков.
+const INITIAL_MINUTE = 14 * 60 + 30;
 const DEMO_STEP_MS = 650;
 const DEMO_PEAK_STEP_MS = 1700;
 const timelineOffset = (minute) => `${((minute - START) / (END - START)) * 100}%`;
