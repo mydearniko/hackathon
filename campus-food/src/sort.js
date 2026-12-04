@@ -1,4 +1,4 @@
-const rank = { free: 0, moderate: 1, high: 2, unknown: 3 };
+const rank = { free: 0, moderate: 1, high: 2 };
 const lunchDish = /^(борщ|суп|котлет[аы]|паста|сэндвич|ролл|бургер|стрипсы|твистер|донер|шаурма|самса|лаваш с)(?:[\s,]|$)/iu;
 
 export function cheapestLunch(menu) {
@@ -11,22 +11,20 @@ export function cheapestLunch(menu) {
   return cheapest;
 }
 
-export function sortPlaces(places, mode) {
+export function sortPlaces(places, mode, direction = "asc") {
+  const value = {
+    price: (point) => point.averageCheck,
+    distance: (point) => point.distance,
+    load: (point) => point.status === "unknown" ? null : rank[point.status],
+  }[mode];
+  const order = direction === "desc" ? -1 : 1;
   return [...places].sort((a, b) => {
-    const status = (place) =>
-      rank[
-        mode === "arrival"
-          ? place.arrivalStatus ?? place.status
-          : place.status
-      ];
-    const load = status(a) - status(b);
-    const distance = a.distance - b.distance;
-    const name = () => a.name.localeCompare(b.name, "ru");
-    if (mode === "price") {
-      const byPrice = (a.lunch?.price ?? Infinity) - (b.lunch?.price ?? Infinity);
-      return byPrice || name();
-    }
-    return (mode === "distance" ? distance || load : load || distance) || name();
+    const first = value(a);
+    const second = value(b);
+    const firstKnown = Number.isFinite(first);
+    const secondKnown = Number.isFinite(second);
+    if (firstKnown !== secondKnown) return firstKnown ? -1 : 1;
+    return (firstKnown ? (first - second) * order : 0) || a.name.localeCompare(b.name, "ru");
   });
 }
 

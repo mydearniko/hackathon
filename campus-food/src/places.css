@@ -9,38 +9,146 @@
   margin-block: 14px 20px;
   padding: 16px;
 }
-.campus-places-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
+.campus-places-origin,
+.lunch-budget-note,
+.lunch-budget-result {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
 }
 .campus-places-origin {
   margin: 8px 0 12px;
-  font-size: 13px;
-  color: var(--muted);
 }
-.campus-sort {
+.campus-places-controls {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 0 8px;
+}
+.campus-sort {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  background: #edf2eb;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f5f7f5;
 }
 .campus-sort button {
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
   font-size: 13px;
   font-weight: 650;
 }
+.campus-sort button:not(:disabled):hover {
+  background: #fff;
+}
 .campus-sort button[aria-pressed="true"] {
-  background: var(--forest);
-  color: white;
+  border-color: #b7d2c8;
+  background: var(--accent-tint);
+  color: var(--forest);
+}
+.campus-sort button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+.campus-sort-arrows {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.campus-sort-arrows svg[data-current="true"] {
+  color: var(--forest);
+  stroke-width: 3;
+}
+.campus-sort button[aria-pressed="true"] svg[data-current="false"] {
+  opacity: .45;
+}
+.lunch-budget,
+.lunch-budget-label,
+.lunch-budget-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.lunch-budget-presets button,
+.lunch-budget-input input {
+  min-height: 40px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+.lunch-budget-presets button[aria-pressed="true"] {
+  border-color: #b7d2c8;
+  background: var(--accent-tint);
+  color: var(--forest);
+}
+.lunch-budget-input {
+  display: inline-flex;
+  position: relative;
+}
+.lunch-budget-input input {
+  width: 134px;
+  padding-right: 25px;
+  font-size: 16px;
+}
+.lunch-budget-input > span {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.lunch-budget-input input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+.lunch-budget-error {
+  margin: 5px 0;
+  color: #a84133;
+  font-size: 13px;
+}
+.lunch-budget-result:not(:empty) {
+  margin: 8px 0;
+  color: var(--forest);
+  font-weight: 650;
+}
+.place-lunch-price,
+.place-check {
+  color: var(--forest);
+  font-weight: 650;
+}
+.place-check span {
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (max-width: 430px) {
+  .campus-sort {
+    width: 100%;
+  }
+  .campus-sort button {
+    gap: 3px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .campus-sort-arrows svg {
+    width: 10px;
+  }
 }
 .campus-places-list {
   display: grid;
@@ -75,20 +183,6 @@
 .campus-places-list strong {
   font-size: 14px;
 }
-.arrival-note {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.35;
-}
-.arrival-note.good {
-  color: #1f6b43;
-  font-weight: 600;
-}
-.arrival-note.bad {
-  color: #9a3d2f;
-  font-weight: 600;
-}
-
 .venue-walking-distance {
   margin: 8px 12px 0;
   color: #245c9e;
@@ -101,46 +195,4 @@
   margin-top: 3px;
   color: var(--muted);
   font-weight: 400;
-}
-
-.campus-places-controls,
-.lunch-budget {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.campus-places-controls {
-  gap: 8px 14px;
-}
-.lunch-budget {
-  gap: 8px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 650;
-}
-.lunch-budget select {
-  min-height: 40px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--ink);
-}
-.lunch-budget-note,
-.lunch-budget-result {
-  margin: 8px 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.lunch-budget-result:not(:empty),
-.place-lunch-price {
-  color: var(--forest);
-  font-weight: 650;
-}
-
-
-.place-lunch {
-  display: grid;
-  gap: 3px;
-  color: var(--muted);
 }

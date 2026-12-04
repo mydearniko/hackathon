@@ -56,8 +56,11 @@ test("до 150 ₽ остаются обеденные блюда, отсорт�
     name: id,
     lunch: cheapestLunch(menu),
   }));
-  const result = sortPlaces(points.filter(({ lunch }) => fitsLunchBudget(lunch, 150)), "price");
-  assert.deepEqual(result.map(({ lunch: { name, price } }) => ({ name, price })), [
+  const result = points
+    .filter(({ lunch }) => fitsLunchBudget(lunch, 150))
+    .map(({ lunch: { name, price } }) => ({ name, price }))
+    .sort((a, b) => a.price - b.price);
+  assert.deepEqual(result, [
     { name: "Самса с курицей", price: 105 },
     { name: "Борщ", price: 125 },
     { name: "Суп дня", price: 139 },
@@ -66,6 +69,32 @@ test("до 150 ₽ остаются обеденные блюда, отсорт�
   assert.equal(fitsLunchBudget({ price: 150 }, 150), true);
   assert.equal(fitsLunchBudget(null, 150), false);
   assert.equal(fitsLunchBudget(null, null), true);
+});
+
+test("средний чек учитывает полную покупку, а неизвестные значения всегда в конце", () => {
+  const csv = [
+    "receipt_id,datetime,quantity,unit_price_rub",
+    "A,2026-11-20 12:05:00,2,90",
+    "A,2026-11-20 12:05:00,1,80",
+    "B,2026-11-20 12:10:00,1,500",
+    "B,2026-11-20 12:10:00,1,",
+    "A,2026-11-21 12:05:00,1,140",
+  ].join("\n");
+  const history = historyFromCsv(csv);
+  assert.equal(history.averageChecks.canteen, 200);
+  assert.deepEqual(history.days["2026-11-20"].canteen, [725, 730]);
+
+  const points = [
+    { name: "А", averageCheck: 200, distance: 300, status: "moderate" },
+    { name: "Б", averageCheck: null, distance: null, status: "unknown" },
+    { name: "В", averageCheck: 150, distance: 400, status: "free" },
+  ];
+  for (const [mode, first] of [["price", "В"], ["distance", "А"], ["load", "В"]]) {
+    const ascending = sortPlaces(points, mode, "asc").map(({ name }) => name);
+    assert.equal(ascending[0], first);
+    assert.deepEqual(sortPlaces(points, mode, "desc").map(({ name }) => name),
+      [ascending[1], ascending[0], "Б"]);
+  }
 });
 
 test("меню собираются из чеков каждой точки", () => {
