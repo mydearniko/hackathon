@@ -6,7 +6,7 @@ import { formatRouteDistance } from "./sort.js";
 import { readDemoClock, setDemoClock, useDemoClock } from "./demo-clock.js";
 import { DemoTimeFields, dateLabel } from "./demo-time-fields.jsx";
 import { PointSelect } from "./point-select.jsx";
-import { FLOW_ADVICE_KEY, demoTimestamp, planFlowRedirect, parseFlowAdvice, startFlowAdvice } from "./flow-advice.js";
+import { FLOW_ADVICE_KEY, demoTimestamp, flowAdviceKey, planFlowRedirect, readActiveFlowAdvice, startFlowAdvice } from "./flow-advice.js";
 
 const displayExpiry = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "Europe/Saratov", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -14,34 +14,29 @@ const displayExpiry = new Intl.DateTimeFormat("ru-RU", {
 
 function readAdvice() {
   try {
-    return parseFlowAdvice(window.localStorage.getItem(FLOW_ADVICE_KEY), Date.now(), demoTimestamp(readDemoClock()));
+    return readActiveFlowAdvice(window.localStorage, Date.now(), demoTimestamp(readDemoClock()));
   } catch {
-    return null;
+    return [];
   }
 }
 
 function useFlowAdvice(demoNow) {
-  const [advice, setAdvice] = useState(readAdvice);
+  const [notices, setNotices] = useState(readAdvice);
 
   useEffect(() => {
     let timer;
     function refresh() {
       window.clearTimeout(timer);
       const current = readAdvice();
-      setAdvice(current);
-      if (!current) {
-        try {
-          const raw = window.localStorage.getItem(FLOW_ADVICE_KEY);
-          if (raw && !parseFlowAdvice(raw, Date.now(), demoTimestamp(readDemoClock()))) window.localStorage.removeItem(FLOW_ADVICE_KEY);
-        } catch { /* Reading or clearing a notice can be unavailable in private mode. */ }
-      }
-      if (current) {
-        const delay = Math.min(60 * 60_000, current.expiresAt - Date.now());
-        timer = window.setTimeout(refresh, delay);
+      setNotices(current);
+      if (current.length) {
+        const earliest = Math.min(...current.map(notice => notice.expiresAt));
+        timer = window.setTimeout(refresh, Math.min(60 * 60_000, earliest - Date.now()));
       }
     }
     function onStorage(event) {
-      if (event.key === FLOW_ADVICE_KEY || event.key === null) refresh();
+      if (event.key === null || event.key === FLOW_ADVICE_KEY ||
+          event.key.startsWith(FLOW_ADVICE_KEY + ".")) refresh();
     }
     window.addEventListener("storage", onStorage);
     window.addEventListener(FLOW_ADVICE_KEY, refresh);
@@ -53,14 +48,14 @@ function useFlowAdvice(demoNow) {
     };
   }, [demoNow]);
 
-  return advice;
+  return notices;
 }
 
 export function FlowAdviceNotice({ onOpenVenue }) {
-  const advice = useFlowAdvice(demoTimestamp(useDemoClock()));
-  if (!advice) return null;
-  return (
-    <aside className="panel flow-notice" aria-label="Рекомендация администратора">
+  const notices = useFlowAdvice(demoTimestamp(useDemoClock()));
+  return notices.map(advice => (
+    <aside key={advice.source.id} className="panel flow-notice"
+      aria-label={`Рекомендация администратора для «${advice.source.name}»`}>
       <div>
         <strong>Рекомендация администратора</strong>
         <p>Если вы собирались в «{advice.source.name}», рассмотрите «{advice.target.name}».</p>
@@ -69,12 +64,13 @@ export function FlowAdviceNotice({ onOpenVenue }) {
         Открыть заведение
       </button>
     </aside>
-  );
+  ));
 }
 
 export function FlowAdviceAdmin({ pointId, onPointChange, history, loadingError, onRetry }) {
   const { day, minute } = useDemoClock();
-  const advice = useFlowAdvice(demoTimestamp({ day, minute }));
+  const notices = useFlowAdvice(demoTimestamp({ day, minute }));
+  const activeForPoint = notices.some(notice => notice.source.id === pointId);
   const [durationOption, setDurationOption] = useState("15");
   const [customMinutes, setCustomMinutes] = useState("");
   const [error, setError] = useState(false);
@@ -85,10 +81,10 @@ export function FlowAdviceAdmin({ pointId, onPointChange, history, loadingError,
   const minutes = Number(durationOption === "custom" ? customMinutes : durationOption);
   const canStart = !loadingError && Boolean(startFlowAdvice(pointId, targetId, minutes));
 
-  function saveAdvice(next) {
+  function saveAdvice(key, next) {
     try {
-      if (next) window.localStorage.setItem(FLOW_ADVICE_KEY, JSON.stringify(next));
-      else window.localStorage.removeItem(FLOW_ADVICE_KEY);
+      if (next) window.localStorage.setItem(key, JSON.stringify(next));
+      else window.localStorage.removeItem(key);
       window.dispatchEvent(new Event(FLOW_ADVICE_KEY));
       setError(false);
     } catch {
@@ -101,16 +97,19 @@ export function FlowAdviceAdmin({ pointId, onPointChange, history, loadingError,
     const current = readDemoClock();
     if (!canStart || current.day !== day || current.minute !== minute) return;
     const next = startFlowAdvice(pointId, targetId, minutes);
-    if (next) saveAdvice({ ...next, demoIssuedAt: demoTimestamp(current) });
+    if (next) {
+      const existing = readAdvice().find(notice => notice.source.id === pointId);
+      saveAdvice(existing?.key ?? flowAdviceKey(pointId), { ...next, demoIssuedAt: demoTimestamp(current) });
+    }
   }
 
   return (
-    <section className={advice ? "manager-report flow-with-advice" : "manager-report"} aria-labelledby="flow-title">
+    <section className="manager-report flow-with-advice" aria-labelledby="flow-title">
       <div className="report-hero"><h1 id="flow-title">Управление потоком</h1></div>
       <form className="report-card" onSubmit={applyPlan}>
         <PointSelect pointId={pointId} label="Какую точку разгрузить" onPointChange={onPointChange} />
         <details className="flow-demo">
-          <summary>Время демо · {dateLabel(day)}, {clock(minute)}</summary>
+          <summary>Время · {dateLabel(day)}, {clock(minute)}</summary>
           <DemoTimeFields archiveDates={Object.keys(history?.days ?? {}).sort()} day={day} minute={minute}
             setDay={value => setDemoClock({ day: value })} setMinute={value => setDemoClock({ minute: value })} />
         </details>
@@ -147,20 +146,29 @@ export function FlowAdviceAdmin({ pointId, onPointChange, history, loadingError,
         </div>
         <div className="flow-actions">
           <button type="submit" className="flow-primary" disabled={!canStart}>
-            {advice ? "Заменить и включить сейчас" : "Включить сейчас"}
+            {activeForPoint ? "Обновить уведомление" : "Добавить уведомление"}
           </button>
         </div>
         {error && <p role="alert">Не удалось сохранить изменение в браузере.</p>}
         <p>Рекомендация сразу появится в студенческом режиме этого браузера. Она отключится по истечении срока или при выходе демо за выбранный период.</p>
       </form>
-      {advice && <div className="report-card">
-        <div role="status">
-          <h2>Действующая рекомендация</h2>
-          <p><strong>{advice.source.name} → {advice.target.name}</strong></p>
-          <p>{advice.demoExpiresAt ? "В демо до " : "Действует до "}{displayExpiry.format(advice.demoExpiresAt ?? advice.expiresAt)} по Саратову.</p>
-        </div>
-        <div className="flow-actions"><button type="button" onClick={() => saveAdvice(null)}>Снять рекомендацию</button></div>
-      </div>}
+      <aside className="report-card" aria-labelledby="flow-active-title">
+        <h2 id="flow-active-title">Действующие рекомендации</h2>
+        {notices.length ? (
+          <ul className="flow-active-list">
+            {notices.map(advice => (
+              <li key={advice.source.id}>
+                <p><strong>{advice.source.name} → {advice.target.name}</strong></p>
+                <p>{advice.demoExpiresAt ? "В демо до " : "Действует до "}{displayExpiry.format(advice.demoExpiresAt ?? advice.expiresAt)} по Саратову.</p>
+                <div className="flow-actions">
+                  <button type="button" aria-label={`Снять рекомендацию для «${advice.source.name}»`}
+                    onClick={() => saveAdvice(advice.key, null)}>Снять рекомендацию</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p>Активных уведомлений пока нет.</p>}
+      </aside>
     </section>
   );
 }

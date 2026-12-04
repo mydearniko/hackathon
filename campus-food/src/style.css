@@ -1359,3 +1359,5 @@ h2 {
   font-size: 14px;
   font-weight: 650;
 }
+
+.flow-notice + .flow-notice { margin-top: 8px; }

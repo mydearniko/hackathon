@@ -16,7 +16,7 @@ import {
 } from "../src/load.js";
 import { cheapestLunch, fitsLunchBudget, sortPlaces } from "../src/sort.js";
 import { lunchLagWarmth } from "../src/map-lag.js";
-import { demoTimestamp, parseFlowAdvice, planFlowRedirect, startFlowAdvice } from "../src/flow-advice.js";
+import { FLOW_ADVICE_KEY, demoTimestamp, flowAdviceKey, parseFlowAdvice, planFlowRedirect, readActiveFlowAdvice, startFlowAdvice } from "../src/flow-advice.js";
 import {
   dashboardFromCsv,
   dayStats,
@@ -97,6 +97,25 @@ test("старые отложенные записи не включаются, 
   const scheduled = JSON.stringify({ ...legacy, startsAt: now + 60_000 });
   assert.equal(parseFlowAdvice(scheduled, now), null);
   assert.equal(parseFlowAdvice(scheduled, now + 60_000), null);
+});
+
+test("уведомления разных заведений хранятся и истекают независимо, включая старый формат", () => {
+  const now = Date.parse("2026-12-04T09:00:00Z");
+  const records = new Map([
+    [FLOW_ADVICE_KEY, JSON.stringify(startFlowAdvice("canteen", "entrance", 15, now))],
+    [flowAdviceKey("buffet2"), JSON.stringify(startFlowAdvice("buffet2", "buffet3", 30, now))],
+    [flowAdviceKey("coffee"), JSON.stringify(startFlowAdvice("coffee", "entrance", 60, now))],
+  ]);
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    removeItem: key => records.delete(key),
+  };
+  const sourceIds = time => readActiveFlowAdvice(storage, time).map(notice => notice.source.id);
+  assert.deepEqual(sourceIds(now), ["canteen", "coffee", "buffet2"]);
+  storage.removeItem(flowAdviceKey("coffee"));
+  assert.deepEqual(sourceIds(now), ["canteen", "buffet2"]);
+  assert.deepEqual(sourceIds(now + 15 * 60_000), ["buffet2"]);
+  assert.equal(records.has(FLOW_ADVICE_KEY), false);
 });
 
 test("до 150 ₽ остаются обеденные блюда, отсортированные по цене", () => {

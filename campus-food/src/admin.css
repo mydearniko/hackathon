@@ -596,3 +596,16 @@
     grid-column: 1 / -1;
   }
 }
+
+.flow-active-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flow-active-list li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.flow-active-list .flow-actions { margin-top: 8px; }

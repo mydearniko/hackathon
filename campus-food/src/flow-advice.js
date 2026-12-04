@@ -1,6 +1,7 @@
 import { MAX_LOAD_PER_RECEIPT, POINTS, evaluate, highLimitAt } from "./load.js";
 
 export const FLOW_ADVICE_KEY = "obed-ryadom.flow-advice";
+export const flowAdviceKey = (sourceId) => FLOW_ADVICE_KEY + "." + sourceId;
 export const MAX_REDIRECT_SHARE = 0.2;
 export function demoTimestamp({ day, minute }) {
   return Date.parse(day + "T00:00:00+04:00") + minute * 60_000;
@@ -53,4 +54,17 @@ export function parseFlowAdvice(raw, now = Date.now(), demoNow) {
   } catch {
     return null;
   }
+}
+
+export function readActiveFlowAdvice(storage, now, demoNow) {
+  const keys = [FLOW_ADVICE_KEY, ...POINTS.map(({ id }) => flowAdviceKey(id))];
+  const active = new Map();
+  for (const key of keys) {
+    const raw = storage.getItem(key);
+    if (raw === null) continue;
+    const advice = parseFlowAdvice(raw, now, demoNow);
+    if (advice) active.set(advice.source.id, { ...advice, key });
+    else if (storage.getItem(key) === raw) storage.removeItem(key);
+  }
+  return [...active.values()];
 }
