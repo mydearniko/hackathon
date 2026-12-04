@@ -15,6 +15,7 @@ import {
   STEP,
 } from "../src/load.js";
 import { cheapestLunch, fitsLunchBudget, sortPlaces } from "../src/sort.js";
+import { lunchLagWarmth } from "../src/map-lag.js";
 import {
   dashboardFromCsv,
   dayStats,
@@ -92,6 +93,23 @@ test("три состояния в архиве и пик для воспрои�
   assert.deepEqual(states(780), ["high", "moderate", "high"]);
   assert.deepEqual(states(655), ["unknown", "free", "free"]);
   assert.equal(firstPeak(archive, "2026-11-20"), 780);
+});
+
+test("подсветка демо запаздывает и ослабевает с расстоянием от столовой", () => {
+  const day = "2026-11-20";
+  const before = lunchLagWarmth(archive, day, 760);
+  const rising = lunchLagWarmth(archive, day, 775);
+  const peak = lunchLagWarmth(archive, day, 795);
+  const cooled = lunchLagWarmth(archive, day, 870);
+  assert.equal(before.buffet2, 0);
+  assert.ok(rising.buffet2 > 0 && rising.buffet2 < peak.buffet2);
+  assert.ok(peak.entrance > peak.buffet2 && peak.buffet2 > peak.rostics);
+  assert.equal(peak.khlebnitsa, 0);
+  assert.equal(peak.doner, 0);
+  assert.equal(cooled.buffet2, 0);
+  assert.equal(peak.canteen, undefined);
+  assert.deepEqual(lunchLagWarmth(archive, "2026-12-01", 795), {});
+  assert.equal(evaluate(archive, day, 795, true).find(({ id }) => id === "buffet2").status, "free");
 });
 
 test("буфеты 2 и 3 не опережают столовые в начале пика и доходят максимум до оранжевого", () => {

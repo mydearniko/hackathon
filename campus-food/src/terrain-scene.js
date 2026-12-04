@@ -1,7 +1,8 @@
 import campusData from "./data/campus-map.json";
 import elevationData from "./data/elevation.json";
-import geography from "./data/geography.json";
+import geography from "./data/geography.json" with { type: "json" };
 import { sampleElevation } from "./elevation.js";
+import { createMapHeat } from "./map-heat.js";
 
 const DEG = Math.PI / 180;
 const ORIGIN_LAT = geography.center[0];
@@ -1662,7 +1663,9 @@ export function createCampusScene(canvas) {
     ctx.restore();
   }
 
-  function render(route) {
+  const drawHeat = createMapHeat();
+
+  function render(route, points) {
     if (!view.width || !view.height) return;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.globalAlpha = 1;
@@ -1676,10 +1679,12 @@ export function createCampusScene(canvas) {
     drawTerrain();
     drawAreas();
     drawRoads();
-    if (route) drawWalkingRoute(route);
     drawBuildings(Boolean(route?.segments.length && !route.directionOnly));
     drawHaze();
+    const heat = drawHeat(ctx, points, projectCoordinates, view, nowMs(), reducedMotion);
+    if (route) drawWalkingRoute(route);
     drawLabels();
+    return heat;
   }
 
   const initialWidth = canvas.clientWidth || canvas.width || 800;
