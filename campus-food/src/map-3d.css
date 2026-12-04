@@ -101,6 +101,40 @@
   pointer-events: auto;
   transition-delay: 0s;
 }
+.map-3d-pin::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: var(--pin-connector-size, 0px);
+  height: 2px;
+  background: #355663;
+  transform-origin: left center;
+  transform: rotate(var(--pin-connector-angle, 0rad));
+  pointer-events: none;
+}
+.map-3d-pin .pin-symbol {
+  width: 30px;
+  height: 30px;
+  margin-top: 3px;
+}
+.map-3d-pin .pin-symbol::before {
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+}
+.map-3d-pin .pin-symbol svg {
+  width: 18px;
+  height: 18px;
+}
+.map-3d-pin .pin-label {
+  top: calc(100% + 4px);
+  box-shadow: 0 2px 3px #233c2f38;
+}
+.map-3d-pin.is-alt .pin-label {
+  font-size: 9px;
+  padding: 2px 4px;
+}
+
 .map-3d-pin.is-alt {
   z-index: 1;
 }
@@ -338,16 +372,7 @@
     width: 32px;
     height: 38px;
   }
-  .map-3d-pin .pin-symbol {
-    width: 32px;
-    height: 32px;
-  }
-  .map-3d-pin .pin-symbol svg {
-    width: 19px;
-    height: 19px;
-  }
   .map-3d-pin .pin-label {
-    top: 39px;
     font-size: 11px;
     padding: 2px 6px;
   }

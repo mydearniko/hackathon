@@ -239,6 +239,7 @@ function Rules({ point, prep }) {
 }
 
 function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
+  const [activeMinute, setActiveMinute] = useState(null);
   const profiles = point.profiles ?? [];
   if (!profiles.length) {
     return (
@@ -263,12 +264,12 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
     margin.top + plotHeight - (value / max) * plotHeight;
   const maxBase = Math.max(
     ...profiles.map((profile) => profile.base ?? 0),
-    1,
-  );
+    0,
+  ) || 1;
   const maxPoint = Math.max(
     ...profiles.map((profile) => profile.point ?? 0),
-    1,
-  );
+    0,
+  ) || 1;
   const path = (key, max) => {
     let d = "";
     let open = false;
@@ -304,6 +305,50 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
     : null;
   const ticks = [600, 660, 720, 780, 840, 930];
 
+  const samples = profiles.filter(({ base, point }) => base != null || point != null);
+  const active = samples.find(({ minute }) => minute === activeMinute);
+  const activeX = active ? x(active.minute) : null;
+
+  function snapToSample(event) {
+    if (!samples.length) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const fraction = (event.clientX - bounds.left) / bounds.width;
+    const minute = START + fraction * (END - START);
+    const nearest = samples.reduce((best, sample) =>
+      Math.abs(sample.minute - minute) < Math.abs(best.minute - minute)
+        ? sample
+        : best,
+    );
+    setActiveMinute(nearest.minute);
+  }
+
+  function browseSamples(event) {
+    if (event.key === "Escape") {
+      setActiveMinute(null);
+      return;
+    }
+    const index = samples.indexOf(active);
+    let next;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = samples[Math.max(0, index - 1)];
+        break;
+      case "ArrowRight":
+        next = samples[Math.min(samples.length - 1, index + 1)];
+        break;
+      case "Home":
+        next = samples[0];
+        break;
+      case "End":
+        next = samples.at(-1);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setActiveMinute(next?.minute ?? null);
+  }
+
   return (
     <section className="report-card peak-profile">
       <div className="report-card-head">
@@ -314,94 +359,141 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
         Каждая линия нормирована к своему максимуму; абсолютные чеки — в
         теплокартах ниже.
       </p>
-      <svg
-        className="profile-svg"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Профиль пиков: ${base.name} — ${
-          basePeak ?? "—"
-        }, ${point.name} — ${pointPeak ?? "—"}, разница ${signed(lag)} минут`}
-      >
-        {[0, 0.5, 1].map((value) => (
-          <g key={value}>
-            <line
-              className="grid"
-              x1={margin.left}
-              x2={width - margin.right}
-              y1={y(value, 1)}
-              y2={y(value, 1)}
-            />
-            <text x={margin.left - 8} y={y(value, 1) + 4} textAnchor="end">
-              {Math.round(value * 100)}%
+      <div className="profile-chart">
+        <svg
+          className="profile-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          tabIndex={samples.length ? 0 : undefined}
+          onBlur={() => setActiveMinute(null)}
+          onKeyDown={browseSamples}
+          aria-label={`Профиль пиков: ${base.name} — ${
+            basePeak ?? "—"
+          }, ${point.name} — ${pointPeak ?? "—"}, разница ${signed(lag)} минут. Стрелки влево и вправо показывают значения.`}
+        >
+          {[0, 0.5, 1].map((value) => (
+            <g key={value}>
+              <line
+                className="grid"
+                x1={margin.left}
+                x2={width - margin.right}
+                y1={y(value, 1)}
+                y2={y(value, 1)}
+              />
+              <text x={margin.left - 8} y={y(value, 1) + 4} textAnchor="end">
+                {Math.round(value * 100)}%
+              </text>
+            </g>
+          ))}
+          {ticks.map((tick) => (
+            <text
+              key={tick}
+              x={x(tick)}
+              y={height - 8}
+              textAnchor={tick === 600 ? "start" : tick === 930 ? "end" : "middle"}
+            >
+              {clock(tick)}
             </text>
-          </g>
-        ))}
-        {ticks.map((tick) => (
-          <text
-            key={tick}
-            x={x(tick)}
-            y={height - 8}
-            textAnchor={tick === 600 ? "start" : tick === 930 ? "end" : "middle"}
+          ))}
+          {band && (
+            <rect
+              className="lag-band"
+              x={band.left}
+              y={margin.top}
+              width={band.width}
+              height={plotHeight}
+            />
+          )}
+          {baseX != null && (
+            <line
+              className="marker canteen"
+              x1={baseX}
+              x2={baseX}
+              y1={margin.top}
+              y2={margin.top + plotHeight}
+            />
+          )}
+          {pointX != null && (
+            <line
+              className="marker cafe"
+              x1={pointX}
+              x2={pointX}
+              y1={margin.top}
+              y2={margin.top + plotHeight}
+            />
+          )}
+          <path className="canteen" d={path("base", maxBase)} />
+          <path className="cafe" d={path("point", maxPoint)} />
+          {baseX != null && baseAtPeak != null && (
+            <circle
+              className="canteen"
+              cx={baseX}
+              cy={y(baseAtPeak, maxBase)}
+              r="3.5"
+            />
+          )}
+          {pointX != null && pointAtPeak != null && (
+            <circle
+              className="cafe"
+              cx={pointX}
+              cy={y(pointAtPeak, maxPoint)}
+              r="3.5"
+            />
+          )}
+          {lag != null && band && (
+            <text
+              className="lag-label"
+              x={(baseX + pointX) / 2}
+              y={margin.top - 6}
+              textAnchor="middle"
+            >
+              {signed(lag)} мин
+            </text>
+          )}
+          {active && (
+            <g className="profile-snap" aria-hidden="true">
+              <line x1={activeX} x2={activeX} y1={margin.top} y2={margin.top + plotHeight} />
+              {active.base != null && (
+                <circle className="canteen" cx={activeX} cy={y(active.base, maxBase)} r="4.5" />
+              )}
+              {active.point != null && (
+                <circle className="cafe" cx={activeX} cy={y(active.point, maxPoint)} r="4.5" />
+              )}
+            </g>
+          )}
+          {samples.length > 0 && (
+            <rect
+              className="profile-hit-area"
+              x={margin.left}
+              y={margin.top}
+              width={plotWidth}
+              height={plotHeight}
+              onPointerMove={snapToSample}
+              onPointerDown={snapToSample}
+              onPointerLeave={() => setActiveMinute(null)}
+              onPointerCancel={() => setActiveMinute(null)}
+            />
+          )}
+        </svg>
+        {active && (
+          <div
+            className="profile-tooltip"
+            role="status"
+            data-side={activeX > width / 2 ? "left" : "right"}
+            style={{ "--profile-snap-x": `${(activeX / width) * 100}%` }}
           >
-            {clock(tick)}
-          </text>
-        ))}
-        {band && (
-          <rect
-            className="lag-band"
-            x={band.left}
-            y={margin.top}
-            width={band.width}
-            height={plotHeight}
-          />
+            <strong>{clock(active.minute)}</strong>
+            <div className="canteen">
+              <span>{base.name}</span>
+              <b>{active.base == null ? "Нет данных" : percent(active.base / maxBase)}</b>
+            </div>
+            <div className="cafe">
+              <span>{point.name}</span>
+              <b>{active.point == null ? "Нет данных" : percent(active.point / maxPoint)}</b>
+            </div>
+          </div>
         )}
-        {baseX != null && (
-          <line
-            className="marker canteen"
-            x1={baseX}
-            x2={baseX}
-            y1={margin.top}
-            y2={margin.top + plotHeight}
-          />
-        )}
-        {pointX != null && (
-          <line
-            className="marker cafe"
-            x1={pointX}
-            x2={pointX}
-            y1={margin.top}
-            y2={margin.top + plotHeight}
-          />
-        )}
-        <path className="canteen" d={path("base", maxBase)} />
-        <path className="cafe" d={path("point", maxPoint)} />
-        {baseX != null && baseAtPeak != null && (
-          <circle
-            className="canteen"
-            cx={baseX}
-            cy={y(baseAtPeak, maxBase)}
-            r="3.5"
-          />
-        )}
-        {pointX != null && pointAtPeak != null && (
-          <circle
-            className="cafe"
-            cx={pointX}
-            cy={y(pointAtPeak, maxPoint)}
-            r="3.5"
-          />
-        )}
-        {lag != null && band && (
-          <text
-            className="lag-label"
-            x={(baseX + pointX) / 2}
-            y={margin.top - 6}
-            textAnchor="middle"
-          >
-            {signed(lag)} мин
-          </text>
-        )}
-      </svg>
+      </div>
       <div className="profile-legend">
         <span>
           <i className="canteen" aria-hidden="true" />
@@ -535,6 +627,7 @@ function Comparison({ report, mappingStatus, onRetryMapping }) {
         </div>
       </div>
       <PeakProfile
+        key={`${base.id}:${point.id}`}
         base={base}
         point={point}
         lag={lag}

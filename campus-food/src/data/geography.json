@@ -28,11 +28,6 @@
       "name": "Rostic’s",
       "pointId": "rostics",
       "coordinates": [51.531608, 45.980357]
-    },
-    {
-      "name": "Катрин",
-      "coordinates": [51.524858, 45.976559],
-      "url": "https://www.openstreetmap.org/way/527521804"
     }
   ],
   "searchUrl": "https://www.google.com/maps/search/кафе/@51.529753,45.977860,16z",

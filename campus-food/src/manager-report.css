@@ -109,3 +109,30 @@
   .report-dish { grid-template-columns:1fr auto; }
   .report-dish .lift-track { grid-column:1/-1; order:3; }
 }
+
+.profile-chart { position:relative; }
+.profile-svg:focus-visible { outline:2px solid var(--forest); outline-offset:3px; border-radius:4px; }
+.profile-hit-area { fill:transparent; cursor:crosshair; }
+.profile-snap line { stroke:var(--muted); stroke-dasharray:3 3; }
+.profile-snap circle { stroke:white; stroke-width:1.5; }
+.profile-tooltip {
+  position:absolute;
+  z-index:1;
+  top:4px;
+  --profile-tooltip-left:calc(var(--profile-snap-x) + 10px);
+  left:clamp(0px, var(--profile-tooltip-left), max(0px, calc(100% - 14rem)));
+  width:min(14rem, 100%);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:8px 10px;
+  background:#fff;
+  box-shadow:0 3px 12px #20352c24;
+  font-size:12px;
+  pointer-events:none;
+}
+.profile-tooltip[data-side="left"] { --profile-tooltip-left:calc(var(--profile-snap-x) - 14rem - 10px); }
+.profile-tooltip > strong { display:block; margin-bottom:4px; }
+.profile-tooltip > div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.profile-tooltip .canteen { color:var(--forest); }
+.profile-tooltip .cafe { color:#8a502b; }
+.profile-tooltip b { white-space:nowrap; font-variant-numeric:tabular-nums; }

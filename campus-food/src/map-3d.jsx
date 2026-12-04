@@ -20,6 +20,7 @@ import { STATUS } from "./load.js";
 import { VenueStatus } from "./venue-status.jsx";
 import { VenueIcon } from "./venue-icon.jsx";
 import { createCampusScene } from "./terrain-scene.js";
+import { layoutMapPins } from "./map-pin-layout.js";
 import "./map-3d.css";
 
 const PIN_HEIGHT = 40;
@@ -50,6 +51,7 @@ export default function CampusMap3D({
     originRef = useRef(null),
     routeRef = useRef(null),
     pinsRef = useRef(new Map()),
+    pinPositions = useRef(new Map()),
     sceneRef = useRef(null),
     failRef = useRef(onFail),
     dead = useRef(false),
@@ -105,7 +107,7 @@ export default function CampusMap3D({
     if (!el || !item) return;
     let pt = null;
     try {
-      pt = scene.project(item.coords);
+      pt = pinPositions.current.get(item.key) ?? scene.project(item.coords);
     } catch {
       pt = null;
     }
@@ -149,6 +151,8 @@ export default function CampusMap3D({
     if (!host) return moving;
     const width = host.clientWidth,
       height = host.clientHeight;
+    // Include offscreen pins so crossing the viewport edge cannot rearrange neighbors.
+    const projectedPins = [];
     for (const item of itemsRef.current) {
       const el = pinsRef.current.get(item.key);
       if (!el) continue;
@@ -160,27 +164,36 @@ export default function CampusMap3D({
       }
       const pinX = pt?.x;
       const pinY = pt?.y;
-      const projected = Number.isFinite(pinX) && Number.isFinite(pinY);
-      const visible =
-        projected && pinX >= 0 && pinY >= 0 && pinX <= width && pinY <= height;
+      if (!Number.isFinite(pinX) || !Number.isFinite(pinY)) {
+        el.removeAttribute("data-visible");
+        el.setAttribute("inert", "");
+        continue;
+      }
+      const label = el.querySelector(".pin-label");
+      projectedPins.push({
+        key: item.key,
+        el,
+        x: pinX,
+        y: pinY,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        labelWidth: label.offsetWidth,
+        labelHeight: label.offsetHeight,
+      });
+    }
+    pinPositions.current.clear();
+    for (const { pin, x, y } of layoutMapPins(projectedPins)) {
+      const { el } = pin;
+      const visible = x >= 0 && x <= width && y >= 0 && y <= height;
+      if (visible) pinPositions.current.set(pin.key, { x, y });
       el.toggleAttribute("data-visible", visible);
       el.toggleAttribute("inert", !visible);
-      // Keep tracking the projection while the pin fades at the edge.
-      if (!projected) continue;
-      el.style.setProperty("--pin-x", pinX + "px");
-      el.style.setProperty("--pin-y", pinY + "px");
-      if (!visible) continue;
-      const label = el.querySelector(".pin-label");
-      if (label) {
-        const half = label.offsetWidth / 2 + 5;
-        const shift =
-          pinX - half < 4
-            ? 4 - (pinX - half)
-            : pinX + half > width - 4
-              ? width - 4 - (pinX + half)
-              : 0;
-        el.style.setProperty("--label-shift", shift + "px");
-      }
+      el.style.setProperty("--pin-x", x + "px");
+      el.style.setProperty("--pin-y", y + "px");
+      const dx = pin.x - x;
+      const dy = pin.y - y;
+      el.style.setProperty("--pin-connector-size", Math.hypot(dx, dy) + "px");
+      el.style.setProperty("--pin-connector-angle", Math.atan2(dy, dx) + "rad");
     }
     const originMarker = originMarkerRef.current;
     if (originMarker && originRef.current) {
@@ -628,8 +641,8 @@ export default function CampusMap3D({
                 <span className="pin-symbol">
                   <VenueIcon venue={item.place ?? item.point} />
                 </span>
-                <span className="pin-label">{label}</span>
               </span>
+              <span className="pin-label">{label}</span>
             </button>
           );
         })}
