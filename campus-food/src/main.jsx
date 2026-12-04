@@ -39,27 +39,19 @@ import { Places } from "./Places.jsx";
 import { VenueStatus } from "./venue-status.jsx";
 import { VenueIcon } from "./venue-icon.jsx";
 import { SiteHeader } from "./brand.jsx";
+import { readDemoClock, setDemoClock, useDemoClock } from "./demo-clock.js";
+import { DemoTimeFields, dateLabel, minutes } from "./demo-time-fields.jsx";
+import { FlowAdviceNotice } from "./flow-advice.jsx";
 import EntryScreen from "./entry.jsx";
 const AdminDashboard = lazy(() => import("./admin.jsx"));
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 
 
-const INITIAL_MINUTE = 725;
+
 const DEMO_STEP_MS = 650;
 const DEMO_PEAK_STEP_MS = 1700;
 const timelineOffset = (minute) => `${((minute - START) / (END - START)) * 100}%`;
-const minutes = Array.from(
-  { length: (END - START) / STEP + 1 },
-  (_, i) => START + i * STEP,
-);
-const dateLabel = (day) =>
-  new Date(day + "T12:00:00+04:00").toLocaleDateString("ru-RU", {
-    timeZone: "Europe/Saratov",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency",
   currency: "RUB",
@@ -297,44 +289,7 @@ function DemoPanel({
           <div className="demo-content">
             {ready ? (
               <>
-                <div className="inputs">
-                  <label>
-                    Дата
-                    <div className="select-box">
-                      <select
-                        aria-label="Дата"
-                        value={day}
-                        onChange={(e) => setDay(e.target.value)}
-                      >
-                        <optgroup label="Архив">
-                          {archiveDates.map((v) => (
-                            <option key={v} value={v}>
-                              {dateLabel(v)}
-                            </option>
-                          ))}
-                        </optgroup>
-                      </select>
-                      <ChevronDown aria-hidden="true" />
-                    </div>
-                  </label>
-                  <label>
-                    Время
-                    <div className="select-box">
-                      <select
-                        aria-label="Время"
-                        value={minute}
-                        onChange={(e) => setMinute(+e.target.value)}
-                      >
-                        {minutes.map((v) => (
-                          <option key={v} value={v}>
-                            {clock(v)}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown aria-hidden="true" />
-                    </div>
-                  </label>
-                </div>
+                <DemoTimeFields archiveDates={archiveDates} day={day} minute={minute} setDay={setDay} setMinute={setMinute} />
                 <div className="demo-chart">
                   <div className="chart-label">
                     <span>Поток чеков</span>
@@ -431,8 +386,7 @@ class ErrorBoundary extends React.Component {
 function App({ onRoleChange }) {
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
-  const [day, setDay] = useState("2026-11-20");
-  const [minute, setMinute] = useState(INITIAL_MINUTE);
+  const { day, minute } = useDemoClock();
   const [speed, setSpeed] = useState(1);
   const [demoMode, setDemoMode] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -442,7 +396,7 @@ function App({ onRoleChange }) {
   const [menus, setMenus] = useState(null);
   const [menuError, setMenuError] = useState(false);
   const [pickingOrigin, setPickingOrigin] = useState(false);
-  const demoPosition = useRef(INITIAL_MINUTE);
+  const demoPosition = useRef(minute);
   const playhead = useRef(null);
   const mapHeading = useRef(null);
   const ready = Boolean(history && day);
@@ -457,7 +411,7 @@ function App({ onRoleChange }) {
         const dates = Object.keys(h.days).sort();
         if (!dates.length) throw new Error("Пустой архив");
         setHistory(h);
-        setDay((d) => (d && h.days[d] ? d : dates[0]));
+        if (!h.days[readDemoClock().day]) setDemoClock({ day: dates[0] });
       })
       .catch(() => {
         if (active && !controller.signal.aborted) setError(true);
@@ -507,7 +461,7 @@ function App({ onRoleChange }) {
       }
       if (sample !== shownMinute) {
         shownMinute = sample;
-        setMinute(sample);
+        setDemoClock({ minute: sample });
       }
       frame = requestAnimationFrame(advance);
     }
@@ -539,11 +493,11 @@ function App({ onRoleChange }) {
     setPaused(false);
     demoPosition.current = value;
     if (playhead.current) playhead.current.style.left = timelineOffset(value);
-    setMinute(value);
+    setDemoClock({ minute: value });
   }
   function chooseDay(value) {
     chooseMinute(minute);
-    setDay(value);
+    setDemoClock({ day: value });
   }
   function dismissPreview() {
     if (preview?.mode === "list") {
@@ -619,6 +573,7 @@ function App({ onRoleChange }) {
         }
       />
       <main className="wrap" id="overview">
+      <FlowAdviceNotice onOpenVenue={(id, trigger) => setPreview({ id, mode: "list", trigger })} />
       <section
         className={"map-panel panel" + (preview?.mode === "list" ? " map-panel--list-selection" : "")}
         aria-labelledby="map-title"
@@ -700,8 +655,8 @@ function App({ onRoleChange }) {
 function routeFromHash() {
   const route = window.location.hash.replace(/^#\/?/, "");
   if (route === "student") return { role: "student" };
-  const admin = /^admin\/([^/]+)$/.exec(route);
-  if (admin && POINTS.some(({ id }) => id === admin[1])) return { role: "admin", point: admin[1] };
+  const admin = /^admin\/([^/]+)(?:\/(flow|demand|manager))?$/.exec(route);
+  if (admin && POINTS.some(({ id }) => id === admin[1])) return { role: "admin", point: admin[1], section: admin[2] ?? "" };
   return null;
 }
 
@@ -735,7 +690,8 @@ function Root() {
         <Suspense fallback={<main className="admin-loading" role="status">Загрузка кабинета…</main>}>
           <AdminDashboard
             pointId={route.point}
-            onPointChange={(point) => navigate("#/admin/" + point)}
+            section={route.section}
+            onNavigate={(point, section) => navigate("#/admin/" + point + (section ? "/" + section : ""))}
           />
         </Suspense>
       )}

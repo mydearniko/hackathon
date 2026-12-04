@@ -54,6 +54,7 @@ export function forecastRows(history, day, minute) {
       ...point,
       status: load <= low ? "free" : load >= high ? "high" : "moderate",
       count,
+      load,
       updated: null,
       lastReceipt: null,
       forecast: true,
