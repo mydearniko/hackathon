@@ -132,14 +132,15 @@
   color: #fff;
 }
 .map-3d-pin .pin-content {
-  --pin-color: var(--status);
+  --map-pin-status: color-mix(in oklab, var(--status), var(--yellow) var(--lag-tint, 0%));
+  --pin-color: var(--map-pin-status);
 }
 .map-3d-pin:hover .pin-content,
 .map-3d-pin:focus-visible .pin-content {
-  --pin-color: color-mix(in srgb, var(--status) 86%, #17352a);
+  --pin-color: color-mix(in srgb, var(--map-pin-status) 86%, #17352a);
 }
 .map-3d-pin:active .pin-content {
-  --pin-color: color-mix(in srgb, var(--status) 76%, #17352a);
+  --pin-color: color-mix(in srgb, var(--map-pin-status) 76%, #17352a);
 }
 .map-3d-pin .pin-symbol,
 .map-3d-pin .pin-symbol::before {
@@ -148,21 +149,6 @@
 }
 .map-3d-pin .pin-symbol svg {
   transition: color var(--pin-color-motion) ease-out;
-}
-.map-3d-pin:not(.is-alt)::before {
-  content: "";
-  position: absolute;
-  top: 17px;
-  left: 50%;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  background-color: var(--status);
-  opacity: 0.55;
-  mask-image: radial-gradient(circle closest-side, #000 18%, #000a 47%, transparent 100%);
-  transition: background-color var(--pin-color-motion) ease-out;
 }
 .map-3d-popup {
   position: absolute;
@@ -351,9 +337,6 @@
   .map-3d-pin .pin-content {
     width: 32px;
     height: 38px;
-  }
-  .map-3d-pin:not(.is-alt)::before {
-    top: 16px;
   }
   .map-3d-pin .pin-symbol {
     width: 32px;

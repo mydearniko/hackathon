@@ -35,6 +35,7 @@ import {
 } from "./forecast.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap, walkingRoutes } from "./map.jsx";
+import { lunchLagWarmth } from "./map-lag.js";
 import { formatRouteDistance } from "./sort.js";
 import { Places } from "./Places.jsx";
 import { VenueStatus } from "./venue-status.jsx";
@@ -562,6 +563,7 @@ function App({ onRoleChange }) {
     () => rowsFor(history, day, minute),
     [history, day, minute],
   );
+  const lagWarmth = useMemo(() => lunchLagWarmth(history, day, minute), [history, day, minute]);
   const routes = useMemo(() => walkingRoutes(origin), [origin]);
   const arrival = useMemo(() => {
     const result = {};
@@ -655,12 +657,12 @@ function App({ onRoleChange }) {
               ))}
             </div>
             <p className="legend-note">
-              Чеки за последние 15 минут относительно обычного уровня каждой
-              точки. «К прибытию» — прогноз по тому же дню недели за предыдущие
-              недели. Это не длина очереди.
+              Тепловой слой моделирует, как пик доходит до соседних точек.
+              В карточке — загрузка по чекам. «К прибытию» — прогноз по тому же дню недели.
             </p>
             <CampusMap
               rows={rows}
+              lagWarmth={lagWarmth}
               demo
               preview={preview}
               setPreview={setPreview}

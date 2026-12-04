@@ -14,7 +14,7 @@ import {
   RotateCcw,
   RotateCw,
 } from "lucide-react";
-import geography from "./data/geography.json";
+import geography from "./data/geography.json" with { type: "json" };
 import { formatRouteDistance } from "./sort.js";
 import { STATUS } from "./load.js";
 import { VenueStatus } from "./venue-status.jsx";
@@ -28,6 +28,7 @@ const isBrief = (mode) => mode === "hover" || mode === "focus";
 
 export default function CampusMap3D({
   points,
+  lagWarmth,
   alternatives,
   altScale = 0.65,
   demo,
@@ -73,8 +74,9 @@ export default function CampusMap3D({
         coords: geography.points[p.id],
         alt: false,
         point: p,
+        lagWarmth: lagWarmth?.[p.id] ?? 0,
       })),
-    [points],
+    [points, lagWarmth],
   );
   const alternativeItems = useMemo(
     () =>
@@ -138,7 +140,7 @@ export default function CampusMap3D({
     let moving = false;
     try {
       moving = scene.advance?.() === true;
-      scene.render(routeRef.current);
+      moving = scene.render(routeRef.current, itemsRef.current) || moving;
     } catch {
       failRef.current?.();
       return false;
@@ -561,6 +563,7 @@ export default function CampusMap3D({
       <div className="map-3d-pins" inert={pickingOrigin} role="group" aria-label="Метки на 3D-карте">
         {pinItems.map((item) => {
           const label = item.alt ? item.place.name : item.point.name;
+          const warming = item.point?.status === "free" && item.lagWarmth > 0;
           return (
             <button
               type="button"
@@ -574,9 +577,8 @@ export default function CampusMap3D({
               aria-expanded={
                 preview?.id === item.key && !isBrief(preview.mode)
               }
-              style={
-                item.alt ? { "--alt-scale": altScale } : undefined
-              }
+              style={item.alt ? { "--alt-scale": altScale } : warming ? { "--lag-tint": `${item.lagWarmth * 100}%` } : undefined}
+              aria-description={warming ? "Подсветка сценария обеденного пика" : undefined}
               aria-label={
                 item.alt
                   ? label + ", " + STATUS.unknown

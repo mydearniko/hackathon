@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import campusData from "./data/campus-map.json";
 import { buildWalkingNetwork, distanceTo, measureWalkingRoute, routesFrom } from "./routes.js";
 import { buildApproximateWalkingMap } from "./walking-fallback.js";
-import geography from "./data/geography.json";
+import geography from "./data/geography.json" with { type: "json" };
 import elevation from "./data/elevation.json";
 import { sampleElevation } from "./elevation.js";
 import CampusMap3D from "./map-3d.jsx";
@@ -38,7 +38,7 @@ export function walkingRoutes(origin) {
 }
 
 export function CampusMap({
-  rows, demo, preview, setPreview, origin, onPlaceOrigin,
+  rows, lagWarmth, demo, preview, setPreview, origin, onPlaceOrigin,
   pickingOrigin, setPickingOrigin, routes, route, arrival,
 }) {
   const [unavailable, setUnavailable] = useState(false);
@@ -74,6 +74,7 @@ export function CampusMap({
       ) : (
         <CampusMap3D
           points={rows}
+          lagWarmth={lagWarmth}
           alternatives={altPlaces}
           altScale={altScale}
           demo={demo}
