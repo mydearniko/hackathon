@@ -1017,10 +1017,12 @@ export function createCampusScene(canvas) {
   }
 
   function reset(points, options) {
-    const active = normalizePoints(points);
-    view.points = active;
+    view.points = normalizePoints(points);
     orderYaw = NaN;
+    return fitCoordinates(view.points, options);
+  }
 
+  function fitCoordinates(active, options) {
     let minX;
     let maxX;
     let minY;
@@ -1365,7 +1367,7 @@ export function createCampusScene(canvas) {
     orderYaw = view.yaw;
   }
 
-  function drawBuildings(footprintsOnly) {
+  function drawBuildings() {
     ensureBuildingOrder();
     const cosY = Math.cos(view.yaw);
     const sinY = Math.sin(view.yaw);
@@ -1375,7 +1377,7 @@ export function createCampusScene(canvas) {
     const w = view.width;
     const h = view.height;
     const margin = 70;
-    const drawWalls = !footprintsOnly && S >= 0.7;
+    const drawWalls = S >= 0.7;
 
     for (const building of buildingOrder) {
       const ring = building.ring;
@@ -1392,9 +1394,9 @@ export function createCampusScene(canvas) {
         const u = dx * cosY - dy * sinY;
         const v = dx * sinY + dy * cosY;
         const x = ox + u * S;
-        const groundZ = building.ground[i] - (footprintsOnly ? 0 : 0.55);
+        const groundZ = building.ground[i] - 0.55;
         const yb = oy - (v * SIN_PITCH + (groundZ - view.z0) * COS_PITCH) * S;
-        const yr = footprintsOnly ? yb : roofY - v * SIN_PITCH * S;
+        const yr = roofY - v * SIN_PITCH * S;
         bx[i] = x;
         by[i] = yb;
         bz[i] = yr;
@@ -1409,7 +1411,7 @@ export function createCampusScene(canvas) {
         continue;
       }
 
-      if (!footprintsOnly && S >= 0.55 && building.height > 3) {
+      if (S >= 0.55 && building.height > 3) {
         const sx = Math.min(18, 7 * S);
         const sy = Math.min(12, 4.5 * S);
         ctx.beginPath();
@@ -1679,7 +1681,7 @@ export function createCampusScene(canvas) {
     drawTerrain();
     drawAreas();
     drawRoads();
-    drawBuildings(Boolean(route?.segments.length && !route.directionOnly));
+    drawBuildings();
     drawHaze();
     const heat = drawHeat(ctx, points, projectCoordinates, view, nowMs(), reducedMotion);
     if (route) drawWalkingRoute(route);
@@ -1700,6 +1702,7 @@ export function createCampusScene(canvas) {
   return {
     resize,
     reset,
+    fitCoordinates,
     panBy,
     zoomBy,
     rotateBy,

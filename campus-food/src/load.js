@@ -54,7 +54,9 @@ function readFile(text, cafeteria, days) {
   const [header, ...records] = csvRows(text);
   const idIndex = header?.indexOf("receipt_id"),
     timeIndex = header?.indexOf("datetime"),
-    locIndex = header?.indexOf("location");
+    locIndex = header?.indexOf("location"),
+    quantityIndex = header?.indexOf("quantity"),
+    priceIndex = header?.indexOf("unit_price_rub");
   if (idIndex < 0 || timeIndex < 0 || (!cafeteria && locIndex < 0))
     throw new Error("Проверьте заголовок CSV");
   for (const record of records) {
@@ -70,7 +72,19 @@ function readFile(text, cafeteria, days) {
     const t = Number(hour) * 60 + Number(minute);
     const locations = (days[day] ??= {});
     const receipts = (locations[point.id] ??= new Map());
-    receipts.set(id, Math.min(t, receipts.get(id) ?? t));
+    const receipt = receipts.get(id) ?? { minute: t, total: 0 };
+    receipt.minute = Math.min(t, receipt.minute);
+    const quantity = Number(record[quantityIndex]);
+    const rawPrice = record[priceIndex]?.trim();
+    const price = Number(rawPrice);
+    // Keep the receipt in the load calculation even if its total is unknown.
+    if (!rawPrice || !Number.isFinite(price) || price < 0 ||
+        !Number.isSafeInteger(quantity) || quantity <= 0) {
+      receipt.total = null;
+    } else if (receipt.total !== null) {
+      receipt.total += Math.round(price * 100) * quantity;
+    }
+    receipts.set(id, receipt);
   }
 }
 export function sample(times, minute, showCooldown = false) {
@@ -94,9 +108,18 @@ export function historyFromCsv(canteen, ...cafes) {
   readFile(canteen, true, days);
   for (const text of cafes) readFile(text, false, days);
   const values = Object.fromEntries(POINTS.map((p) => [p.id, []]));
+  const spending = Object.fromEntries(POINTS.map(({ id }) => [id, { total: 0, count: 0 }]));
   for (const points of Object.values(days)) {
     for (const [id, receipts] of Object.entries(points)) {
-      const times = [...receipts.values()].sort((a, b) => a - b);
+      const times = [];
+      for (const { minute, total } of receipts.values()) {
+        times.push(minute);
+        if (total !== null) {
+          spending[id].total += total;
+          spending[id].count++;
+        }
+      }
+      times.sort((a, b) => a - b);
       points[id] = times;
       for (let t = START; t <= END; t += STEP) {
         const obs = sample(times, t);
@@ -113,7 +136,12 @@ export function historyFromCsv(canteen, ...cafes) {
       high: Math.max(low + 1, counts[Math.floor(counts.length * 0.8)] ?? 1),
     };
   }
-  return { days, limits };
+  const averageChecks = Object.fromEntries(
+    Object.entries(spending).map(([id, { total, count }]) => [
+      id, count ? Math.round(total / count) / 100 : null,
+    ]),
+  );
+  return { days, limits, averageChecks };
 }
 function loadStatus(load, low, high) {
   if (load <= low) return "free";

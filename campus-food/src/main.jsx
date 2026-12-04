@@ -68,14 +68,22 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, mode, onClose, route, origin, pickingOrigin, menus, menuError, arrival }) {
+function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrigin, menus, menuError, arrival }) {
   const panelRef = useRef(null);
+  const mode = preview?.mode;
   const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
   useLayoutEffect(() => {
-    if (mode === "list") panelRef.current?.scrollIntoView({ block: "nearest" });
-    if (mode === "keyboard" || mode === "list")
+    if (preview?.mode === "list") {
+      if (window.matchMedia("(max-width: 700px)").matches) {
+        mapHeading.current?.scrollIntoView({ block: "start" });
+        mapHeading.current?.focus({ preventScroll: true });
+        return;
+      }
+      panelRef.current?.scrollIntoView({ block: "nearest" });
+    }
+    if (preview?.mode === "keyboard" || preview?.mode === "list")
       panelRef.current?.focus({ preventScroll: true });
-  }, [mode, selection?.id]);
+  }, [preview, mapHeading]);
   const place = selection?.place;
   const dishes = selection && !place ? menus?.[selection.id] : null;
   return (
@@ -453,6 +461,7 @@ function App({ onRoleChange }) {
   const [pickingOrigin, setPickingOrigin] = useState(false);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
+  const mapHeading = useRef(null);
   const ready = Boolean(history && day);
   useEffect(() => {
     if (history) return;
@@ -554,7 +563,10 @@ function App({ onRoleChange }) {
     setDay(value);
   }
   function dismissPreview() {
-    if (preview?.mode === "list") preview.trigger.focus();
+    if (preview?.mode === "list") {
+      if (!origin) setPickingOrigin(false);
+      preview.trigger.focus();
+    }
     if (preview?.mode === "keyboard")
       preview.trigger.focus({ preventScroll: true });
     setPreview(null);
@@ -593,8 +605,12 @@ function App({ onRoleChange }) {
   const route = !pickingOrigin && selection ? routes[selection.id] : undefined;
   function placeOrigin(coordinates) {
     setOrigin(coordinates);
-    setPreview(null);
+    if (!coordinates || preview?.mode !== "list") setPreview(null);
     setPickingOrigin(false);
+  }
+  function selectFromList(id, trigger) {
+    setPickingOrigin(!origin);
+    setPreview({ id, mode: "list", trigger });
   }
   return (
     <>
@@ -621,7 +637,7 @@ function App({ onRoleChange }) {
       />
       <main className="wrap" id="overview">
       <section
-        className="map-panel panel"
+        className={"map-panel panel" + (preview?.mode === "list" ? " map-panel--list-selection" : "")}
         aria-labelledby="map-title"
         onKeyDown={(event) => {
           if (event.key !== "Escape" || !preview) return;
@@ -632,7 +648,7 @@ function App({ onRoleChange }) {
         <div className="map-heading">
           <div className="section-title">
             <MapIcon size={21} aria-hidden="true" />
-            <h1 id="map-title">Места поблизости</h1>
+            <h1 id="map-title" ref={mapHeading} tabIndex={-1}>Места поблизости</h1>
           </div>
           {ready && (
             <p className="map-snapshot">
@@ -656,10 +672,6 @@ function App({ onRoleChange }) {
                 </span>
               ))}
             </div>
-            <p className="legend-note">
-              Тепловой слой моделирует, как пик доходит до соседних точек.
-              В карточке — загрузка по чекам. «К прибытию» — прогноз по тому же дню недели.
-            </p>
             <CampusMap
               rows={rows}
               lagWarmth={lagWarmth}
@@ -677,10 +689,10 @@ function App({ onRoleChange }) {
           </div>
           <VenueMenu
             selection={selection}
-            mode={preview?.mode}
+            preview={preview}
+            mapHeading={mapHeading}
             onClose={dismissPreview}
             route={route}
-            origin={origin}
             pickingOrigin={pickingOrigin}
             arrival={selection ? arrival[selection.id] : null}
             menus={menus}
@@ -691,12 +703,12 @@ function App({ onRoleChange }) {
       <Places
         rows={rows}
         menus={menus}
-        menuError={menuError}
+        averageChecks={history?.averageChecks}
+        budgetLoading={!history && !error}
         selectedId={selection?.id}
         routes={routes}
         origin={origin}
-        arrival={arrival}
-        onSelect={(id, trigger) => setPreview({ id, mode: "list", trigger })}
+        onSelect={selectFromList}
       />
     </main>
     </>

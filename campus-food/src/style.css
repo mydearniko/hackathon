@@ -96,8 +96,10 @@ button:disabled {
   padding-bottom: 16px;
 }
 #overview > .map-panel {
+  --map-panel-height: clamp(370px, calc(100dvh - 194px), 780px);
+  --map-heading-height: 57px;
   flex: none;
-  height: clamp(370px, calc(100dvh - 194px), 780px);
+  height: var(--map-panel-height);
 }
 .site-header {
   position: relative;
@@ -202,7 +204,7 @@ button:disabled {
 }
 .map-heading {
   padding: 0 21px;
-  min-height: 57px;
+  min-height: var(--map-heading-height);
   justify-content: space-between;
   gap: 8px;
 }
@@ -547,6 +549,22 @@ h2 {
   .venue-menu.is-open {
     display: block;
   }
+  #overview > .map-panel--list-selection {
+    height: auto;
+  }
+  .map-panel--list-selection .map-menu-layout {
+    flex: none;
+    grid-template-rows: auto auto;
+    gap: 10px;
+  }
+  .map-panel--list-selection .map-column {
+    height: calc(var(--map-panel-height) - var(--map-heading-height) - 15px);
+  }
+  .map-panel--list-selection .venue-menu {
+    position: static;
+    max-height: none;
+    box-shadow: none;
+  }
 }
 .map-tools {
   position: absolute;
@@ -616,12 +634,6 @@ h2 {
   flex: none;
   border-radius: 50%;
   background: var(--status);
-}
-.legend-note {
-  margin: 0 18px 10px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
 }
 .badge i {
   height: 4px;
@@ -1032,7 +1044,6 @@ h2 {
     width: calc(100% - 28px);
   }
   .map-heading {
-    min-height: 47px;
     padding: 0 11px;
   }
   .student-status {
@@ -1256,7 +1267,8 @@ h2 {
     padding-bottom: 12px;
   }
   #overview > .map-panel {
-    height: clamp(350px, calc(100dvh - 184px), 620px);
+    --map-panel-height: clamp(350px, calc(100dvh - 184px), 620px);
+    --map-heading-height: 47px;
   }
   .site-header {
     padding: 10px 0;

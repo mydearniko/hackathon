@@ -89,7 +89,7 @@ export function CampusMap({
           arrival={arrival}
         />
       )}
-      <span className="map-mode-badge">{route?.segments.length && !route.directionOnly ? "План маршрута" : "OSM 3D"}</span>
+      <span className="map-mode-badge">{route?.segments.length && !route.directionOnly ? "Маршрут · 3D" : "OSM 3D"}</span>
       <div className="map-foot">
         <div className="map-sources">
           <a

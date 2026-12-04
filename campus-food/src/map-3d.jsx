@@ -393,21 +393,27 @@ export default function CampusMap3D({
 
     act((scene) => {
       const { clientWidth: width, clientHeight: height } = host;
-      const point = scene.project(coords);
-      if (!point || !width || !height) return;
+      if (!width || !height) return;
       const margin = 52;
-      if (
-        point.x >= margin && point.x <= width - margin &&
-        point.y >= margin && point.y <= height - margin
-      ) return;
-
-      scene.focusOn(coords, width / 2, height / 2, {
+      const visible = (coordinates) => {
+        const { x, y } = scene.project(coordinates);
+        return x >= margin && x <= width - margin && y >= margin && y <= height - margin;
+      };
+      const motion = {
         animate: true,
         duration: motionDuration(),
-      });
+      };
+      if (route?.segments.length && window.matchMedia("(max-width: 700px)").matches) {
+        const path = route.segments.flatMap(({ from, to }) => [from, to]);
+        if (path.every(visible)) return;
+        scene.fitCoordinates(path, motion);
+      } else {
+        if (visible(coords)) return;
+        scene.focusOn(coords, width / 2, height / 2, motion);
+      }
       schedule();
     });
-  }, [ready, preview, act, motionDuration, schedule]);
+  }, [ready, preview, route, act, motionDuration, schedule]);
 
   useEffect(() => {
     schedule();

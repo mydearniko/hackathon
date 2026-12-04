@@ -1,76 +1,133 @@
 import React, { useState } from "react";
-import { STATUS, clock } from "./load.js";
-import { recommendation } from "./forecast.js";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { STATUS } from "./load.js";
 import { cheapestLunch, fitsLunchBudget, formatRouteDistance, sortPlaces } from "./sort.js";
 import "./places.css";
 
 const sortOptions = [
-  ["price", "Сначала дешевле"],
-  ["distance", "По расстоянию"],
-  ["load", "По загрузке"],
-  ["arrival", "К прибытию"],
+  ["price", "Средний чек"],
+  ["distance", "Расстояние"],
+  ["load", "Загрузка"],
 ];
-
 const budgets = [150, 200, 300];
 const rubles = new Intl.NumberFormat("ru-RU", {
   style: "currency",
   currency: "RUB",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
-export function Places({ rows, menus, menuError, selectedId, onSelect, origin, routes, arrival }) {
-  const [sort, setSort] = useState("arrival");
-  const [budget, setBudget] = useState(null);
+export function Places({
+  rows, menus, averageChecks, budgetLoading, selectedId, onSelect, origin, routes,
+}) {
+  const [sort, setSort] = useState({ mode: "price", direction: "asc" });
+  const [budgetInput, setBudgetInput] = useState("");
+  const enteredBudget = budgetInput.trim();
+  const invalidBudget = enteredBudget !== "" &&
+    (!/^\d+$/.test(enteredBudget) || !Number.isSafeInteger(Number(enteredBudget)));
+  const budget = enteredBudget && !invalidBudget ? Number(enteredBudget) : null;
   const venues = rows.map((point) => ({
     ...point,
-    lunch: cheapestLunch(menus?.[point.id]),
-    distance: routes[point.id]?.distance ?? Infinity,
-    arrivalStatus: arrival?.[point.id]?.status,
+    averageCheck: averageChecks?.[point.id],
+    distance: routes[point.id]?.distance,
   }));
-  const budgetAvailable = venues.some((point) => point.lunch);
-  const places = sortPlaces(venues.filter((point) => fitsLunchBudget(point.lunch, budget)), sort);
+  const budgetAvailable = venues.some((point) => Number.isFinite(point.averageCheck));
+  const places = sortPlaces(venues.filter((point) => budget === null ||
+    (Number.isFinite(point.averageCheck) && point.averageCheck <= budget)), sort.mode, sort.direction);
+
+  const showAlternatives = budget !== null && places.length === 0;
+  const alternatives = showAlternatives
+    ? venues.map((point) => ({ ...point, lunch: cheapestLunch(menus?.[point.id]) }))
+        .filter((point) => fitsLunchBudget(point.lunch, budget))
+    : [];
+  const cards = showAlternatives ? sortPlaces(alternatives, sort.mode, sort.direction) : places;
+
+  function changeSort(mode) {
+    setSort((current) => ({
+      mode,
+      direction: current.mode === mode && current.direction === "asc" ? "desc" : "asc",
+    }));
+  }
 
   return (
     <section className="campus-places panel" aria-labelledby="places-title">
-      <div className="campus-places-head">
-        <h2 id="places-title" tabIndex={-1}>Точки питания</h2>
-        <div className="campus-places-controls">
-          <label className="lunch-budget">
+      <h2 id="places-title" tabIndex={-1}>Точки питания</h2>
+      <div className="campus-places-controls">
+        <div className="campus-sort" role="group" aria-label="Сортировка точек питания">
+          {sortOptions.map(([mode, label]) => {
+            const active = sort.mode === mode;
+            const directionLabel = sort.direction === "asc" ? "по возрастанию" : "по убыванию";
+            return (
+              <button
+                type="button"
+                key={mode}
+                aria-pressed={active}
+                aria-label={active ? `${label}, ${directionLabel}` : label}
+                disabled={mode === "distance" && !origin}
+                aria-describedby={mode === "distance" && !origin ? "campus-distance-note" : undefined}
+                onClick={() => changeSort(mode)}
+              >
+                <span>{label}</span>
+                <span className="campus-sort-arrows" aria-hidden="true">
+                  <ArrowUp size={12} data-current={active && sort.direction === "asc"} />
+                  <ArrowDown size={12} data-current={active && sort.direction === "desc"} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="lunch-budget">
+          <label className="lunch-budget-label">
             Бюджет на обед
-            <select
-              value={budget ?? ""}
-              onChange={(event) => setBudget(event.target.value ? Number(event.target.value) : null)}
-              disabled={!budgetAvailable}
-              aria-describedby="lunch-budget-note"
-            >
-              <option value="">Любой</option>
-              {budgets.map((limit) => <option value={limit} key={limit}>До {rubles.format(limit)}</option>)}
-            </select>
+            <span className="lunch-budget-input">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-invalid={invalidBudget}
+                aria-describedby={invalidBudget ? "lunch-budget-error" : "lunch-budget-note"}
+                placeholder="Своя сумма"
+                value={budgetInput}
+                onChange={(event) => setBudgetInput(event.target.value)}
+              />
+              <span aria-hidden="true">₽</span>
+            </span>
           </label>
-          <div className="campus-sort" role="group" aria-label="Сортировка точек питания">
-            {sortOptions.map(([value, label]) => (
-              <button type="button" key={value} aria-pressed={sort === value} onClick={() => setSort(value)}>
-                {label}
+          <div className="lunch-budget-presets" role="group" aria-label="Готовые лимиты бюджета">
+            <button type="button" aria-pressed={enteredBudget === ""} onClick={() => setBudgetInput("")}>
+              Любой
+            </button>
+            {budgets.map((limit) => (
+              <button
+                type="button"
+                key={limit}
+                aria-pressed={budget === limit}
+                onClick={() => setBudgetInput(String(limit))}
+              >
+                До {rubles.format(limit)}
               </button>
             ))}
           </div>
         </div>
       </div>
       <p className="lunch-budget-note" id="lunch-budget-note">
-        {budgetAvailable ? "Цена «от» показывает, сколько стоит самое доступное сытное блюдо в архивном меню."
-          : !menus && !menuError ? "Загружаем цены из меню…" : "Пока нет данных о ценах на обед."}
+        {budgetAvailable ? "Средний чек по покупкам из архива."
+          : budgetLoading ? "Загружаем данные о покупках…" : "Нет данных о среднем чеке."}
+      </p>
+      {invalidBudget && <p className="lunch-budget-error" id="lunch-budget-error" role="status">Введите целую сумму в рублях.</p>}
+      <p className="campus-places-origin" id="campus-distance-note">
+        {origin ? "Расстояние от метки «Я здесь»."
+          : "Поставьте метку «Я здесь» на карте, чтобы сравнить расстояния."}
       </p>
       <div role="status" className="lunch-budget-result">
-        {budget !== null && (places.length
+        {budget !== null && (places.length > 0
           ? `Подходит ${places.length} из ${rows.length} заведений.`
-          : "В этот бюджет ничего не нашлось. Выберите сумму побольше или «Любой».")}
+          : alternatives.length > 0
+            ? "Нет заведений со средним чеком в пределах лимита. Ниже — отдельные блюда по бюджету."
+            : "По среднему чеку ничего не нашлось. Увеличьте бюджет или выберите «Любой».")}
       </div>
-      {places.length > 0 && <>
-        <p className="campus-places-origin">{origin
-            ? "Пешком от метки «Я здесь»"
-            : "Поставьте метку «Я здесь», чтобы увидеть расстояния и маршруты."}</p>
+      {cards.length > 0 && (
         <ul className="campus-places-list" tabIndex={0} aria-labelledby="places-title">
-          {places.map((point) => (
+          {cards.map((point) => (
             <li key={point.id}>
               <button
                 type="button"
@@ -80,23 +137,18 @@ export function Places({ rows, menus, menuError, selectedId, onSelect, origin, r
               >
                 <strong>{point.name}</strong>
                 {point.lunch && (
-                  <div className="place-lunch">
-                    <span className="place-lunch-price">Обед от {rubles.format(point.lunch.price)}</span>
-                    <span>{point.lunch.name}</span>
-                  </div>
+                  <span className="place-lunch-price">{point.lunch.name} · {rubles.format(point.lunch.price)}</span>
+                )}
+                {Number.isFinite(point.averageCheck) && (
+                  <span className="place-check"><span>Средний чек</span> {rubles.format(point.averageCheck)}</span>
                 )}
                 <span className={"badge " + point.status}><i aria-hidden="true" />{STATUS[point.status]}</span>
-                {arrival?.[point.id] && (
-                  <span className={"arrival-note " + recommendation(point.status, arrival[point.id].status).tone}>
-                    {recommendation(point.status, arrival[point.id].status).label} · к {clock(arrival[point.id].minute)}
-                  </span>
-                )}
                 {routes[point.id] && <span>{formatRouteDistance(routes[point.id])}</span>}
               </button>
             </li>
           ))}
         </ul>
-      </>}
+      )}
     </section>
   );
 }
