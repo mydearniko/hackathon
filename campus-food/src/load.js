@@ -11,6 +11,8 @@ export const START = 600;
 export const END = 930;
 export const STEP = 5;
 const RECEIPT_WINDOW = 15;
+const RECEIPT_LOAD_WEIGHT = 0.75;
+export const MAX_LOAD_PER_RECEIPT = 2 * RECEIPT_LOAD_WEIGHT;
 const LUNCH_START = 12 * 60 + 40;
 const LUNCH_END = 13 * 60 + 30;
 export const MAX_AGE = 120_000;
@@ -101,7 +103,7 @@ export function sample(times, minute, showCooldown = false) {
     if (t > minute - STEP) recent++;
   }
   // Double the weight of the last five minutes and keep a steady flow on the 15-minute scale.
-  return { count, latest, load: (count + recent) * 0.75 };
+  return { count, latest, load: (count + recent) * RECEIPT_LOAD_WEIGHT };
 }
 export function historyFromCsv(canteen, ...cafes) {
   const days = {};
@@ -148,6 +150,10 @@ function loadStatus(load, low, high) {
   return load >= high ? "high" : "moderate";
 }
 
+export function highLimitAt(high, outsideHigh, minute) {
+  return minute >= LUNCH_START && minute <= LUNCH_END ? high : outsideHigh ?? high;
+}
+
 function demoPointStatuses(days, id, { low, high }, outsideHigh) {
   const statusesByDay = {};
   for (const [day, points] of Object.entries(days)) {
@@ -162,8 +168,7 @@ function demoPointStatuses(days, id, { low, high }, outsideHigh) {
       const obs = sample(times, minute, true);
       if (!obs) continue;
 
-      const lunch = minute >= LUNCH_START && minute <= LUNCH_END;
-      const currentHigh = lunch ? high : outsideHigh;
+      const currentHigh = highLimitAt(high, outsideHigh, minute);
       const observed = loadStatus(obs.load, low, currentHigh);
       if (!status) status = observed === "high" ? "moderate" : observed;
       else if (observed === previous || (currentHigh > previousHigh && status === "high")) status = observed;
@@ -187,6 +192,7 @@ export function demoHistoryFromCsv(thresholds, ...transactions) {
   const freeIndex = limitColumn("free_through_load_score", "free_through_receipts_15m");
   const outsideIndex = limitColumn("high_outside_lunch_from_load_score", "high_outside_lunch_from_receipts_15m");
   const demoStatuses = {};
+  const outsideHighLimits = {};
 
   for (const record of records) {
     const id = record[pointIndex]?.trim();
@@ -203,10 +209,11 @@ export function demoHistoryFromCsv(thresholds, ...transactions) {
     }
     history.limits[id] = { low, high };
     if (outsideHigh !== null) {
+      outsideHighLimits[id] = outsideHigh;
       demoStatuses[id] = demoPointStatuses(history.days, id, history.limits[id], outsideHigh);
     }
   }
-  return { ...history, demoStatuses };
+  return { ...history, demoStatuses, outsideHighLimits };
 }
 
 export function evaluate(history, day, minute, showCooldown = false) {
@@ -219,6 +226,7 @@ export function evaluate(history, day, minute, showCooldown = false) {
           ...point,
           status: "free",
           count: 0,
+          load: 0,
           updated: clock(minute),
           lastReceipt: null,
         };
@@ -232,6 +240,7 @@ export function evaluate(history, day, minute, showCooldown = false) {
       ...point,
       status,
       count: obs.count,
+      load: obs.load,
       updated: clock(minute),
       lastReceipt: clock(obs.latest),
     };

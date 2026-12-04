@@ -4,6 +4,7 @@ import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
 import { POINTS, fetchHistory } from "./load.js";
 import { useSaleEnabled } from "./sale-settings.js";
 import { ManagerReport } from "./manager-report.jsx";
+import { FlowAdviceAdmin } from "./flow-advice.jsx";
 import { PointSelect } from "./point-select.jsx";
 import "./admin.css";
 
@@ -317,13 +318,13 @@ function DemandSummary({ stats }) {
   );
 }
 
-export default function AdminDashboard({ pointId, onPointChange }) {
+export default function AdminDashboard({ pointId, section, onNavigate }) {
   const point = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
   const [data, setData] = useState(null);
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
-  const [section, setSection] = useState("Заведение");
+  const onPointChange = (id) => onNavigate(id, section);
   const [dish, setDish] = useState("");
   const [date, setDate] = useState("");
   const [pair, setPair] = useState(() => initialPair(pointId));
@@ -374,13 +375,13 @@ export default function AdminDashboard({ pointId, onPointChange }) {
     <main className="admin-page">
       <div className="admin-shell">
         <nav className="report-nav" aria-label="Разделы кабинета">
-          {["Заведение", "Сравнение спроса", "Рекомендации для управляющего"].map((item) => (
-            <button key={item} type="button" aria-pressed={section === item} onClick={() => setSection(item)}>
+          {[["", "Заведение"], ["demand", "Сравнение спроса"], ["manager", "Рекомендации для управляющего"], ["flow", "Управление потоком"]].map(([key, item]) => (
+            <button key={item} type="button" aria-pressed={section === key} onClick={() => onNavigate(point.id, key)}>
               {item}
             </button>
           ))}
         </nav>
-        {section === "Заведение" && (
+        {section === "" && (
           <div className="admin-title-row">
             <div>
               <h1>{point.name}</h1>
@@ -423,7 +424,7 @@ export default function AdminDashboard({ pointId, onPointChange }) {
           <p>Скидки на блюда, которые иначе спишут, показываются студентам в меню заведений.</p>
           <SmartSaleToggle />
         </div>
-        {section === "Заведение" ? <>
+        {section === "" ? <>
         {error ? (
           <section className="admin-error" role="alert">
             <Database size={22} aria-hidden="true" />
@@ -452,12 +453,14 @@ export default function AdminDashboard({ pointId, onPointChange }) {
             </div>
           </>
         )}
-        </> : <ManagerReport
+        </> : section === "flow" ? (
+          <FlowAdviceAdmin key={point.id} pointId={point.id} onPointChange={onPointChange} history={history} loadingError={error} onRetry={retry} />
+        ) : <ManagerReport
           pointId={point.id}
           onPointChange={onPointChange}
           history={history}
           data={data}
-          recommendations={section === "Рекомендации для управляющего"}
+          recommendations={section === "manager"}
           pair={pair}
           onPairChange={changePair}
           dataError={error}

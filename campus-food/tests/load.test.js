@@ -16,6 +16,7 @@ import {
 } from "../src/load.js";
 import { cheapestLunch, fitsLunchBudget, sortPlaces } from "../src/sort.js";
 import { lunchLagWarmth } from "../src/map-lag.js";
+import { FLOW_ADVICE_KEY, demoTimestamp, flowAdviceKey, parseFlowAdvice, planFlowRedirect, readActiveFlowAdvice, startFlowAdvice } from "../src/flow-advice.js";
 import {
   dashboardFromCsv,
   dayStats,
@@ -44,6 +45,78 @@ const archive = demoHistoryFromCsv(
   source("khlebnitsa_transactions"),
   source("doner_transactions"),
 );
+
+const flowDay = "2026-11-20";
+const flowRoutes = { coffee: { distance: 45 }, entrance: { distance: 100 }, buffet3: { distance: 150 } };
+const flowHistory = {
+  days: { [flowDay]: { buffet2: [720, 721, 722, 723, 730, 780], coffee: [710, 740, 780], entrance: [710, 780], buffet3: [710, 780] } },
+  limits: { buffet2: { low: 2, high: 5 }, coffee: { low: 1, high: 4 }, entrance: { low: 2, high: 12 }, buffet3: { low: 2, high: 25 } },
+};
+
+test("ближайшая свободная точка имеет приоритет над большим резервом", () => {
+  const plan = planFlowRedirect(flowHistory, "buffet2", flowDay, 730, flowRoutes);
+  assert.equal(plan.target.id, "coffee");
+  assert.ok(plan.visitors <= plan.target.reserve);
+  assert.equal(plan.target.status, "free");
+});
+
+test("при смене времени демо занятая ближняя точка уступает следующей свободной", () => {
+  assert.equal(planFlowRedirect(flowHistory, "buffet2", flowDay, 740, flowRoutes).target.id, "entrance");
+  assert.equal(planFlowRedirect(flowHistory, "buffet2", flowDay, 740, { coffee: { distance: 2 } }).action, "none");
+  assert.equal(planFlowRedirect(flowHistory, "buffet2", "2026-11-21", 730, flowRoutes).action, "unknown");
+  assert.equal(planFlowRedirect(flowHistory, "buffet2", flowDay, 730, { buffet2: { distance: 0 } }).action, "none");
+});
+
+test("переход за срок рекомендации на шкале демо прекращает её показ", () => {
+  const demoIssuedAt = demoTimestamp({ day: flowDay, minute: 730 });
+  const now = Date.now();
+  const raw = JSON.stringify({ ...startFlowAdvice("buffet2", "coffee", 10, now), demoIssuedAt });
+  assert.ok(parseFlowAdvice(raw, now, demoIssuedAt));
+  assert.equal(parseFlowAdvice(raw, now, demoIssuedAt + 600_000), null);
+  assert.equal(parseFlowAdvice(raw, now + 600_000, demoIssuedAt), null);
+});
+
+test("перенаправление сразу действует произвольное число полных минут с момента нажатия", () => {
+  const now = Date.parse("2026-12-04T12:31:42+04:00");
+  const route = startFlowAdvice("canteen", "entrance", 23, now);
+  const stored = JSON.stringify(route);
+  assert.equal(route.expiresAt, now + 23 * 60_000);
+  assert.equal(parseFlowAdvice(stored, now).target.id, "entrance");
+  assert.ok(parseFlowAdvice(stored, route.expiresAt - 1));
+  assert.equal(parseFlowAdvice(stored, route.expiresAt), null);
+  for (const duration of [0, -2, 1.5, NaN, Infinity]) {
+    assert.equal(startFlowAdvice("canteen", "entrance", duration, now), null);
+  }
+  assert.equal(startFlowAdvice("canteen", "canteen", 5, now), null);
+});
+
+test("старые отложенные записи не включаются, действующие немедленные сохраняются", () => {
+  const now = Date.now();
+  const legacy = { sourceId: "canteen", targetId: "entrance", expiresAt: now + 120_000 };
+  assert.ok(parseFlowAdvice(JSON.stringify(legacy), now));
+  const scheduled = JSON.stringify({ ...legacy, startsAt: now + 60_000 });
+  assert.equal(parseFlowAdvice(scheduled, now), null);
+  assert.equal(parseFlowAdvice(scheduled, now + 60_000), null);
+});
+
+test("уведомления разных заведений хранятся и истекают независимо, включая старый формат", () => {
+  const now = Date.parse("2026-12-04T09:00:00Z");
+  const records = new Map([
+    [FLOW_ADVICE_KEY, JSON.stringify(startFlowAdvice("canteen", "entrance", 15, now))],
+    [flowAdviceKey("buffet2"), JSON.stringify(startFlowAdvice("buffet2", "buffet3", 30, now))],
+    [flowAdviceKey("coffee"), JSON.stringify(startFlowAdvice("coffee", "entrance", 60, now))],
+  ]);
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    removeItem: key => records.delete(key),
+  };
+  const sourceIds = time => readActiveFlowAdvice(storage, time).map(notice => notice.source.id);
+  assert.deepEqual(sourceIds(now), ["canteen", "coffee", "buffet2"]);
+  storage.removeItem(flowAdviceKey("coffee"));
+  assert.deepEqual(sourceIds(now), ["canteen", "buffet2"]);
+  assert.deepEqual(sourceIds(now + 15 * 60_000), ["buffet2"]);
+  assert.equal(records.has(FLOW_ADVICE_KEY), false);
+});
 
 test("до 150 ₽ остаются обеденные блюда, отсортированные по цене", () => {
   const menus = menusFromCsv(
