@@ -32,7 +32,7 @@ import {
   recommendation,
   rowsFor,
 } from "./forecast.js";
-import { fetchSaleData, saleOffers } from "./smart-sale.js";
+import { fetchSaleData, saleOffers, salePrice } from "./smart-sale.js";
 import { useSaleEnabled } from "./sale-settings.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap, walkingRoutes } from "./map.jsx";
@@ -89,6 +89,12 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
   const venueLabel = place ? "Альтернатива" : selection?.type;
   const dishes = selection && !place ? menus?.[selection.id] : null;
   const offersByDish = new Map(offers.map((offer) => [offer.dish, offer]));
+  // Блюда со скидкой показываем первыми: распродажа должна быть видна сразу.
+  const orderedDishes = dishes && offers.length
+    ? [...dishes].sort(
+        (a, b) => Number(offersByDish.has(b.name)) - Number(offersByDish.has(a.name)),
+      )
+    : dishes;
   return (
     <aside
       id="venue-menu"
@@ -186,20 +192,18 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
                 Умная распродажа до {clock(offers[0].closingMinute)}: скидки на блюда, которые иначе спишут.
               </p>
             )}
-            {dishes?.length ? (
+            {orderedDishes?.length ? (
               <ul className="venue-dishes">
-                {dishes.map(({ name, price }) => {
+                {orderedDishes.map(({ name, price }) => {
                   const offer = offersByDish.get(name);
-                  const salePrice = offer
-                    ? Math.max(1, Math.round(price * (1 - offer.discount / 100)))
-                    : null;
+                  const discounted = offer ? salePrice(price, offer.discount) : null;
                   return (
                     <li key={name} className={offer ? "is-sale" : undefined}>
                       <span>{name}</span>
                       {offer ? (
                         <span className="venue-dish-price">
                           <s>{rubles.format(price)}</s>
-                          <strong>{rubles.format(salePrice)}</strong>
+                          <strong>{rubles.format(discounted)}</strong>
                           <span className="venue-sale-badge">−{offer.discount}%</span>
                         </span>
                       ) : (

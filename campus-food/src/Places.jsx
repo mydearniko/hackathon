@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { STATUS } from "./load.js";
 import { cheapestLunch, fitsLunchBudget, formatRouteDistance, sortPlaces } from "./sort.js";
+import { salePrice } from "./smart-sale.js";
 import "./places.css";
 
 const sortOptions = [
@@ -16,6 +17,17 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
+
+function withSalePrices(menu, offers) {
+  if (!menu?.length || !offers?.length) return menu;
+  const discounts = new Map(offers.map(({ dish, discount }) => [dish, discount]));
+  return menu.map((dish) => {
+    const discount = discounts.get(dish.name);
+    return discount
+      ? { ...dish, basePrice: dish.price, price: salePrice(dish.price, discount), discount }
+      : dish;
+  });
+}
 
 export function Places({
   rows, menus, averageChecks, budgetLoading, selectedId, onSelect, origin, routes,
@@ -39,8 +51,10 @@ export function Places({
 
   const showAlternatives = budget !== null && places.length === 0;
   const alternatives = showAlternatives
-    ? venues.map((point) => ({ ...point, lunch: cheapestLunch(menus?.[point.id]) }))
-        .filter((point) => fitsLunchBudget(point.lunch, budget))
+    ? venues.map((point) => ({
+        ...point,
+        lunch: cheapestLunch(withSalePrices(menus?.[point.id], offersByPoint[point.id])),
+      })).filter((point) => fitsLunchBudget(point.lunch, budget))
     : [];
   const cards = sortPlaces(showAlternatives ? alternatives : places, activeSort);
 
@@ -145,7 +159,10 @@ export function Places({
               >
                 <strong>{point.name}</strong>
                 {point.lunch && (
-                  <span className="place-lunch-price">{point.lunch.name} · {rubles.format(point.lunch.price)}</span>
+                  <span className="place-lunch-price">
+                    {point.lunch.name} · {rubles.format(point.lunch.price)}
+                    {point.lunch.discount ? ` · −${point.lunch.discount}%` : ""}
+                  </span>
                 )}
                 {Number.isFinite(point.averageCheck) && (
                   <span className="place-check"><span>Средний чек</span> {rubles.format(point.averageCheck)}</span>

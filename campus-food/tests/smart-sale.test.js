@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildSaleData, discountFor, saleOffers } from "../src/smart-sale.js";
+import { buildSaleData, discountFor, saleOffers, salePrice } from "../src/smart-sale.js";
 
 const day = "2026-11-20";
 const at = (hour, minute = 0) => hour * 60 + minute;
@@ -82,6 +82,34 @@ test("скидка растёт по мере приближения списа�
   assert.equal(discountFor(0.6, 90), 40);
   assert.equal(discountFor(0.2, 55), 30);
   assert.equal(discountFor(0.2, 25), 40);
+});
+
+test("цена со скидкой округляется до рубля и не падает ниже рубля", () => {
+  assert.equal(salePrice(179, 40), 107);
+  assert.equal(salePrice(99, 20), 79);
+  assert.equal(salePrice(1, 40), 1);
+});
+
+test("распродажа покрывает все заведения и разделяет общие кассы", () => {
+  const data = buildSaleData([
+    {
+      pointId: "entrance",
+      production: source("buffet_building_5_production_estimate"),
+      transactions: source("adjacent_cafes_transactions"),
+      location: "Кафе у входа",
+    },
+    {
+      pointId: "coffee",
+      production: source("cafeteria_building_25_production_estimate"),
+      transactions: source("adjacent_cafes_transactions"),
+      location: "Кофейня в корпусе Б",
+    },
+  ]);
+  const entrance = data.points.entrance.days[day].dishes["Суп дня"];
+  const coffee = data.points.coffee.days[day].dishes["Суп дня"];
+  assert.notEqual(entrance.sales.length, coffee.sales.length);
+  assert.ok(saleOffers(data, "entrance", day, at(14, 30)).length > 0);
+  assert.ok(saleOffers(data, "coffee", day, at(14, 30)).length > 0);
 });
 
 test("реальные данные: вечером скидка есть только у остатков", () => {

@@ -11,6 +11,18 @@ const SOURCES = [
     transactions: "cafeteria_transactions.csv",
   },
   {
+    pointId: "entrance",
+    production: "buffet_building_5_production_estimate.csv",
+    transactions: "adjacent_cafes_transactions.csv",
+    location: "Кафе у входа",
+  },
+  {
+    pointId: "coffee",
+    production: "cafeteria_building_25_production_estimate.csv",
+    transactions: "adjacent_cafes_transactions.csv",
+    location: "Кофейня в корпусе Б",
+  },
+  {
     pointId: "buffet2",
     production: "buffet_building_2_production.csv",
     transactions: "buffet_building_2_transactions.csv",
@@ -19,6 +31,21 @@ const SOURCES = [
     pointId: "buffet3",
     production: "buffet_building_3_production.csv",
     transactions: "buffet_building_3_transactions.csv",
+  },
+  {
+    pointId: "rostics",
+    production: "rostics_production.csv",
+    transactions: "rostics_transactions.csv",
+  },
+  {
+    pointId: "khlebnitsa",
+    production: "khlebnitsa_production.csv",
+    transactions: "khlebnitsa_transactions.csv",
+  },
+  {
+    pointId: "doner",
+    production: "doner_production.csv",
+    transactions: "doner_transactions.csv",
   },
 ];
 
@@ -67,16 +94,18 @@ function readProduction(text, pointId, data) {
   }
 }
 
-function readSales(text, pointId, data) {
+function readSales(text, pointId, data, location) {
   const [header, ...rows] = csvRows(text);
   const index = (name) => header?.indexOf(name) ?? -1;
   const timeIndex = index("datetime");
   const dishIndex = index("dish");
   const quantityIndex = index("quantity");
   const priceIndex = index("unit_price_rub");
+  const locationIndex = index("location");
   if ([timeIndex, dishIndex, quantityIndex].includes(-1)) return;
 
   for (const row of rows) {
+    if (location && row[locationIndex]?.trim() !== location) continue;
     const stamp = saleStamp(row[timeIndex]);
     const dish = row[dishIndex]?.trim();
     const quantity = Number(row[quantityIndex]);
@@ -95,10 +124,10 @@ function readSales(text, pointId, data) {
 
 export function buildSaleData(sources) {
   const data = { points: {} };
-  for (const { pointId, production, transactions } of sources) {
+  for (const { pointId, production, transactions, location } of sources) {
     data.points[pointId] = { days: {} };
     if (production) readProduction(production, pointId, data);
-    if (transactions) readSales(transactions, pointId, data);
+    if (transactions) readSales(transactions, pointId, data, location);
   }
   for (const { days } of Object.values(data.points)) {
     for (const { dishes } of Object.values(days)) {
@@ -124,12 +153,17 @@ export async function fetchSaleData(signal) {
   );
   const byFile = Object.fromEntries(files.map((file, index) => [file, texts[index]]));
   return buildSaleData(
-    SOURCES.map(({ pointId, production, transactions }) => ({
+    SOURCES.map(({ pointId, production, transactions, location }) => ({
       pointId,
       production: byFile[production],
       transactions: byFile[transactions],
+      location,
     })),
   );
+}
+
+export function salePrice(price, discount) {
+  return Math.max(1, Math.round(price * (1 - discount / 100)));
 }
 
 export function discountFor(share, minutesLeft) {
