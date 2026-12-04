@@ -25,21 +25,6 @@ const clock = (minute) =>
   String(Math.floor(minute / 60)).padStart(2, "0") +
   ":" +
   String(minute % 60).padStart(2, "0");
-const minutesOf = (time) => {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-};
-const medianClock = (values) => {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return clock(
-    sorted.length % 2
-      ? sorted[mid]
-      : Math.round((sorted[mid - 1] + sorted[mid]) / 2),
-  );
-};
-
 function Heatmap({ name, matrix, max, hours = HOURS }) {
   const peak = Math.max(...matrix.flat().filter((v) => v != null), 0);
   return (
@@ -287,8 +272,8 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
     }
     return d.trim();
   };
-  const baseX = basePeak ? x(minutesOf(basePeak)) : null;
-  const pointX = pointPeak ? x(minutesOf(pointPeak)) : null;
+  const baseX = basePeak == null ? null : x(basePeak);
+  const pointX = pointPeak == null ? null : x(pointPeak);
   const band =
     baseX != null && pointX != null && Math.abs(lag ?? 0) >= 5
       ? {
@@ -296,13 +281,6 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
           width: Math.abs(pointX - baseX),
         }
       : null;
-  const baseAtPeak = basePeak
-    ? profiles.find((profile) => profile.minute === minutesOf(basePeak))?.base
-    : null;
-  const pointAtPeak = pointPeak
-    ? profiles.find((profile) => profile.minute === minutesOf(pointPeak))
-        ?.point
-    : null;
   const ticks = [600, 660, 720, 780, 840, 930];
 
   const samples = profiles.filter(({ base, point }) => base != null || point != null);
@@ -356,8 +334,7 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
         <span>доля от своего пика</span>
       </div>
       <p className="report-hint">
-        Каждая линия нормирована к своему максимуму; абсолютные чеки — в
-        теплокартах ниже.
+        Линии показывают средний поток за общие дни. Вершина каждой линии — 100%.
       </p>
       <div className="profile-chart">
         <svg
@@ -368,8 +345,8 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
           onBlur={() => setActiveMinute(null)}
           onKeyDown={browseSamples}
           aria-label={`Профиль пиков: ${base.name} — ${
-            basePeak ?? "—"
-          }, ${point.name} — ${pointPeak ?? "—"}, разница ${signed(lag)} минут. Стрелки влево и вправо показывают значения.`}
+            basePeak == null ? "—" : clock(basePeak)
+          }, ${point.name} — ${pointPeak == null ? "—" : clock(pointPeak)}, разница ${signed(lag)} минут. Стрелки влево и вправо показывают значения.`}
         >
           {[0, 0.5, 1].map((value) => (
             <g key={value}>
@@ -424,19 +401,19 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
           )}
           <path className="canteen" d={path("base", maxBase)} />
           <path className="cafe" d={path("point", maxPoint)} />
-          {baseX != null && baseAtPeak != null && (
+          {baseX != null && (
             <circle
               className="canteen"
               cx={baseX}
-              cy={y(baseAtPeak, maxBase)}
+              cy={y(1, 1)}
               r="3.5"
             />
           )}
-          {pointX != null && pointAtPeak != null && (
+          {pointX != null && (
             <circle
               className="cafe"
               cx={pointX}
-              cy={y(pointAtPeak, maxPoint)}
+              cy={y(1, 1)}
               r="3.5"
             />
           )}
@@ -513,7 +490,7 @@ function PeakProfile({ base, point, lag, basePeak, pointPeak, lagText }) {
               <tr>
                 <th>Дата</th>
                 <th>Максимум · {base.name}</th>
-                <th>Начало пика · {point.name}</th>
+                <th>Максимум · {point.name}</th>
                 <th>Лаг, мин</th>
               </tr>
             </thead>
@@ -551,17 +528,8 @@ function Comparison({ report, mappingStatus, onRetryMapping }) {
     0.001,
   );
   const topDishes = dishes.slice(0, 3);
-  const basePeak = medianClock(
-    (point.lags ?? [])
-      .map((v) => minutesOf(v.base))
-      .filter((value) => Number.isFinite(value)),
-  );
-  const pointPeak = medianClock(
-    (point.lags ?? [])
-      .map((v) => minutesOf(v.point))
-      .filter((value) => Number.isFinite(value)),
-  );
-  const lag = point.medianLag;
+  const { base: basePeak, point: pointPeak } = point.profilePeaks;
+  const lag = basePeak == null || pointPeak == null ? null : pointPeak - basePeak;
   const [highSamples = 0, otherSamples = 0] = point.samples ?? [];
   const period =
     report.period?.length === 2
@@ -574,12 +542,12 @@ function Comparison({ report, mappingStatus, onRetryMapping }) {
         ? `${point.name} выходит на пик на ${number(
             lag,
             0,
-          )} мин позже, чем ${base.name}. Это разница во времени пиков, а не доказательство перехода покупателей.`
+          )} мин позже, чем ${base.name}. Сравниваем время максимумов среднего потока чеков.`
         : lag < 0
           ? `${point.name} выходит на пик на ${number(
               Math.abs(lag),
               0,
-            )} мин раньше, чем ${base.name}. Это разница во времени пиков, а не доказательство перехода покупателей.`
+            )} мин раньше, чем ${base.name}. Сравниваем время максимумов среднего потока чеков.`
           : `Пики ${base.name} и ${point.name} совпадают по времени.`;
   return (
     <>
@@ -598,13 +566,13 @@ function Comparison({ report, mappingStatus, onRetryMapping }) {
       >
         <div className="report-kpi">
           <span>Пик А · {base.name}</span>
-          <strong>{basePeak ?? "—"}</strong>
+          <strong>{basePeak == null ? "—" : clock(basePeak)}</strong>
           <small>когда больше всего чеков</small>
         </div>
         <div className="report-kpi">
           <span>Пик Б · {point.name}</span>
-          <strong>{pointPeak ?? "—"}</strong>
-          <small>начало пика</small>
+          <strong>{pointPeak == null ? "—" : clock(pointPeak)}</strong>
+          <small>когда больше всего чеков</small>
         </div>
         <div
           className={
@@ -614,7 +582,7 @@ function Comparison({ report, mappingStatus, onRetryMapping }) {
           aria-label={`Разница пиков «${base.name}» и «${point.name}»`}
         >
           <span>Разница пиков</span>
-          <strong>{signed(lag)} мин</strong>
+          <strong>{lag == null ? "—" : `${signed(lag)} мин`}</strong>
           <small>
             {lag == null
               ? "нет данных"

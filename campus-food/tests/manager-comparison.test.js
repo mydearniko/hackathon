@@ -123,6 +123,32 @@ test("перестановка А и Б меняет знак лага и мен
   assert.deepEqual(report.point.rules, []);
 });
 
+test("пики графика берутся из максимумов средних профилей, дневные пики — из максимумов своего дня", () => {
+  const report = buildManagerReport({
+    history: {
+      days: {
+        "2026-11-30": {
+          entrance: [600, ...alphaReceipts, 900],
+          coffee: [600, ...betaReceipts, 900],
+        },
+        "2026-12-01": {
+          entrance: [600, ...Array(25).fill(660), 900],
+          coffee: [600, ...Array(24).fill(835), ...Array(4).fill(840), 900],
+        },
+      },
+    },
+    dashboard,
+    baseId: "entrance",
+    pointId: "coffee",
+  });
+
+  assert.deepEqual(report.point.profilePeaks, { base: 660, point: 840 });
+  assert.deepEqual(report.point.lags.at(-1), {
+    date: "2026-12-01", base: "11:00", point: "14:00", lag: 180,
+  });
+  assert.notEqual(report.point.medianLag, 180);
+});
+
 test("без общих дней и для одной и той же точки отчёт не строится", () => {
   const disjoint = {
     days: {

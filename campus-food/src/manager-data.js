@@ -21,13 +21,9 @@ const mean = (values) =>
 const round = (value, digits = 1) =>
   value == null ? null : Math.round(value * 10 ** digits) / 10 ** digits;
 
-function peak(profile) {
-  const top = Math.max(...profile);
-  if (!top) return null;
-  const apex = profile.indexOf(top);
-  let start = apex;
-  while (start > 0 && profile[start - 1] >= 0.8 * top) start -= 1;
-  return { apex, start };
+function peakIndex(profile) {
+  const max = Math.max(0, ...profile);
+  return max > 0 ? profile.indexOf(max) : -1;
 }
 
 function pearson(xs, ys) {
@@ -161,6 +157,11 @@ export function buildManagerReport({
     });
   }
 
+  const profilePeaks = {
+    base: profiles[peakIndex(profiles.map((row) => row.base))]?.minute ?? null,
+    point: profiles[peakIndex(profiles.map((row) => row.point))]?.minute ?? null,
+  };
+
   const lags = [];
   for (const day of common) {
     const minutes = [];
@@ -172,14 +173,14 @@ export function buildManagerReport({
     if (minutes.length < 2) continue;
     const baseProfile = minutes.map((minute) => flow(base.id, day, minute));
     const pointProfile = minutes.map((minute) => flow(pointId, day, minute));
-    const basePeak = peak(baseProfile);
-    const pointPeak = peak(pointProfile);
-    if (!basePeak || !pointPeak) continue;
+    const basePeak = peakIndex(baseProfile);
+    const pointPeak = peakIndex(pointProfile);
+    if (basePeak < 0 || pointPeak < 0) continue;
     lags.push({
       date: day,
-      base: clock(minutes[basePeak.apex]),
-      point: clock(minutes[pointPeak.start]),
-      lag: minutes[pointPeak.start] - minutes[basePeak.apex],
+      base: clock(minutes[basePeak]),
+      point: clock(minutes[pointPeak]),
+      lag: minutes[pointPeak] - minutes[basePeak],
     });
   }
   const sortedLags = lags.map((row) => row.lag).sort((a, b) => a - b);
@@ -336,6 +337,7 @@ export function buildManagerReport({
         [point.name]: heat(point.id),
       },
       profiles,
+      profilePeaks,
       lags,
       medianLag,
       samples: [high.length, other.length],
