@@ -85,6 +85,7 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
       panelRef.current?.focus({ preventScroll: true });
   }, [preview, mapHeading]);
   const place = selection?.place;
+  const venueLabel = place ? "Альтернатива" : selection?.type;
   const dishes = selection && !place ? menus?.[selection.id] : null;
   return (
     <aside
@@ -103,13 +104,11 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
           <VenueIcon venue={place ?? selection} size={22} />
         </span>
         <div>
-          <p className="venue-eyebrow">
-            {place
-              ? "Альтернатива"
-              : selection
-                ? "СГТУ · " + selection.type
-                : "СГТУ"}
-          </p>
+          {venueLabel && (
+            <p className="venue-eyebrow">
+              {selection.inUniversityBuilding ? `СГТУ · ${venueLabel}` : venueLabel}
+            </p>
+          )}
           <h3 id="venue-menu-title">{selection?.name ?? "О заведении"}</h3>
         </div>
         {pinned && (
