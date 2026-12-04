@@ -27,9 +27,7 @@ import {
 } from "./load.js";
 import {
   arrivalMinutes,
-  forecastDates,
   forecastRows,
-  isForecastDay,
   recommendation,
   rowsFor,
 } from "./forecast.js";
@@ -266,7 +264,6 @@ function DemoPanel({
   error,
 }) {
   const archiveDates = Object.keys(history?.days ?? {}).sort();
-  const forecast = forecastDates(history);
   const ready = Boolean(history && day);
   const triggerRef = useRef(null);
   return (
@@ -316,15 +313,6 @@ function DemoPanel({
                             </option>
                           ))}
                         </optgroup>
-                        {forecast.length > 0 && (
-                          <optgroup label="Прогноз">
-                            {forecast.map((v) => (
-                              <option key={v} value={v}>
-                                {dateLabel(v)} · прогноз
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
                       </select>
                       <ChevronDown aria-hidden="true" />
                     </div>
@@ -350,11 +338,7 @@ function DemoPanel({
                 <div className="demo-chart">
                   <div className="chart-label">
                     <span>Поток чеков</span>
-                    <span>
-                      {isForecastDay(history, day)
-                        ? "Сумма прогноза по точкам"
-                        : "Сумма по точкам с данными"}
-                    </span>
+                    <span>Сумма по точкам с данными</span>
                   </div>
                   <Timeline
                     history={history}
