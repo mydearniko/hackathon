@@ -1415,4 +1415,40 @@ h2 {
   font-weight: 650;
 }
 
-.flow-notice + .flow-notice { margin-top: 8px; }
+.flow-notices {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.flow-notices summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.flow-notices summary::-webkit-details-marker { display: none; }
+.flow-notices summary span {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: var(--forest);
+  color: white;
+  font-size: 14px;
+  text-align: center;
+}
+.flow-notices summary svg {
+  flex-shrink: 0;
+  color: var(--forest);
+  transition: transform var(--motion-panel) var(--motion-ease);
+}
+.flow-notices[open] summary svg { transform: rotate(180deg); }
+.flow-notices .flow-notice {
+  margin: 0 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.flow-notices p { margin: 0; }

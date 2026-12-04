@@ -420,11 +420,11 @@ export default function AdminDashboard({ pointId, section, onNavigate }) {
             </div>
           </div>
         )}
+        {section === "" ? <>
         <div className="admin-sale-bar">
           <p>Скидки на блюда, которые иначе спишут, показываются студентам в меню заведений.</p>
           <SmartSaleToggle />
         </div>
-        {section === "" ? <>
         {error ? (
           <section className="admin-error" role="alert">
             <Database size={22} aria-hidden="true" />

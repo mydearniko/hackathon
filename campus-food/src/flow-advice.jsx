@@ -53,11 +53,13 @@ function useFlowAdvice(demoNow) {
 
 export function FlowAdviceNotice({ onOpenVenue }) {
   const notices = useFlowAdvice(demoTimestamp(useDemoClock()));
-  return notices.map(advice => (
-    <aside key={advice.source.id} className="panel flow-notice"
+  if (!notices.length) return null;
+  const multiple = notices.length > 1;
+  const rows = notices.map(advice => (
+    <aside key={advice.source.id} className={multiple ? "flow-notice" : "panel flow-notice"}
       aria-label={`Рекомендация администратора для «${advice.source.name}»`}>
       <div>
-        <strong>Рекомендация администратора</strong>
+        {!multiple && <strong>Рекомендация администратора</strong>}
         <p>Если вы собирались в «{advice.source.name}», рассмотрите «{advice.target.name}».</p>
       </div>
       <button type="button" onClick={(event) => onOpenVenue(advice.target.id, event.currentTarget)}>
@@ -65,6 +67,17 @@ export function FlowAdviceNotice({ onOpenVenue }) {
       </button>
     </aside>
   ));
+  if (!multiple) return rows;
+  return (
+    <details className="panel flow-notices">
+      <summary>
+        Рекомендации администратора
+        <span>{notices.length}</span>
+        <ChevronDown size={20} aria-hidden="true" />
+      </summary>
+      {rows}
+    </details>
+  );
 }
 
 export function FlowAdviceAdmin({ pointId, onPointChange, history, loadingError, onRetry }) {
