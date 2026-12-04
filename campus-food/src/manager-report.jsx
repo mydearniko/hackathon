@@ -149,12 +149,6 @@ function PrepPlan({ prep, point }) {
           продажам, а не из журнала кухни. Рекомендация — ориентир.
         </p>
       )}
-      {point?.synthetic && (
-        <p className="report-note">
-          Точка использует синтетические тестовые данные: рекомендация —
-          демонстрационная.
-        </p>
-      )}
       {prep.rows.length > 0 ? (
         <div className="report-scroll">
           <table className="prep-table">

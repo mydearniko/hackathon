@@ -91,7 +91,6 @@ export function Places({ rows, menus, menuError, selectedId, onSelect, origin, r
                     {recommendation(point.status, arrival[point.id].status).label} · к {clock(arrival[point.id].minute)}
                   </span>
                 )}
-                {point.synthetic && <span>Тестовые данные</span>}
                 {routes[point.id] && <span>{formatRouteDistance(routes[point.id])}</span>}
               </button>
             </li>

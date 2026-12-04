@@ -347,7 +347,7 @@ export default function AdminDashboard({ pointId, onPointChange }) {
         <div className="admin-title-row">
           <div>
             <h1>{point.name}</h1>
-            <p className="admin-subtitle">{point.type} · {point.synthetic ? "тестовые данные" : "данные учебного архива"}</p>
+            <p className="admin-subtitle">{point.type}</p>
             {data?.points[point.id]?.estimatedProduction && (
               <p className="admin-subtitle">Производство и списания · учебная оценка</p>
             )}
