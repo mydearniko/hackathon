@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Database, RefreshCw } from "lucide-react";
+import { ChevronDown, Database, Power, RefreshCw } from "lucide-react";
 import { dayStats, dishDemand, fetchDashboard } from "./admin-data.js";
 import { POINTS, fetchHistory } from "./load.js";
+import { useSaleEnabled } from "./sale-settings.js";
 import { ManagerReport } from "./manager-report.jsx";
 import { PointSelect } from "./point-select.jsx";
 import "./admin.css";
@@ -23,6 +24,24 @@ const salesShare = new Intl.NumberFormat("ru-RU", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+
+function SmartSaleToggle() {
+  const [enabled, setEnabled] = useSaleEnabled();
+  return (
+    <button
+      type="button"
+      className="admin-sale-toggle"
+      data-on={enabled}
+      aria-pressed={enabled}
+      title={enabled ? "Выключить умную распродажу остатков" : "Включить умную распродажу остатков"}
+      onClick={() => setEnabled(!enabled)}
+    >
+      <Power size={16} aria-hidden="true" />
+      <span>Умная распродажа остатков</span>
+      <strong>{enabled ? "Вкл" : "Выкл"}</strong>
+    </button>
+  );
+}
 
 function initialPair(pointId) {
   const base = POINTS.find((item) => item.id === pointId) ?? POINTS[0];
@@ -361,6 +380,10 @@ export default function AdminDashboard({ pointId, onPointChange }) {
             </button>
           ))}
         </nav>
+        <div className="admin-sale-bar">
+          <p>Скидки на блюда, которые иначе спишут, показываются студентам в меню заведений.</p>
+          <SmartSaleToggle />
+        </div>
         {section === "Заведение" ? <>
         <div className="admin-title-row">
           <div>

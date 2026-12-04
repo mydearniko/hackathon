@@ -19,6 +19,7 @@ const rubles = new Intl.NumberFormat("ru-RU", {
 
 export function Places({
   rows, menus, averageChecks, budgetLoading, selectedId, onSelect, origin, routes,
+  offersByPoint = {},
 }) {
   const [sort, setSort] = useState([{ mode: "price", direction: "asc" }]);
   const [budgetInput, setBudgetInput] = useState("");
@@ -148,6 +149,11 @@ export function Places({
                 )}
                 {Number.isFinite(point.averageCheck) && (
                   <span className="place-check"><span>Средний чек</span> {rubles.format(point.averageCheck)}</span>
+                )}
+                {offersByPoint[point.id]?.length > 0 && (
+                  <span className="place-sale">
+                    Распродажа · до −{Math.max(...offersByPoint[point.id].map(({ discount }) => discount))}%
+                  </span>
                 )}
                 <span className={"badge " + point.status}><i aria-hidden="true" />{STATUS[point.status]}</span>
                 {routes[point.id] && <span>{formatRouteDistance(routes[point.id])}</span>}

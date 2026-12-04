@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
+  BadgePercent,
   Utensils,
   Info,
   MousePointer2,
@@ -31,6 +32,8 @@ import {
   recommendation,
   rowsFor,
 } from "./forecast.js";
+import { fetchSaleData, saleOffers } from "./smart-sale.js";
+import { useSaleEnabled } from "./sale-settings.js";
 import { log, installLogging } from "./logger.js";
 import { CampusMap, walkingRoutes } from "./map.jsx";
 import { lunchLagWarmth } from "./map-lag.js";
@@ -66,7 +69,7 @@ const rubles = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 0,
 });
 
-function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrigin, menus, menuError, arrival }) {
+function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrigin, menus, menuError, arrival, offers = [] }) {
   const panelRef = useRef(null);
   const mode = preview?.mode;
   const pinned = Boolean(mode) && mode !== "hover" && mode !== "focus";
@@ -85,6 +88,7 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
   const place = selection?.place;
   const venueLabel = place ? "Альтернатива" : selection?.type;
   const dishes = selection && !place ? menus?.[selection.id] : null;
+  const offersByDish = new Map(offers.map((offer) => [offer.dish, offer]));
   return (
     <aside
       id="venue-menu"
@@ -176,14 +180,34 @@ function VenueMenu({ selection, preview, mapHeading, onClose, route, pickingOrig
             <div className="venue-menu-subhead">
               <h4 id="venue-dishes-title">Меню</h4>
             </div>
+            {offers.length > 0 && (
+              <p className="venue-sale-note">
+                <BadgePercent size={14} aria-hidden="true" />
+                Умная распродажа до {clock(offers[0].closingMinute)}: скидки на блюда, которые иначе спишут.
+              </p>
+            )}
             {dishes?.length ? (
               <ul className="venue-dishes">
-                {dishes.map(({ name, price }) => (
-                  <li key={name}>
-                    <span>{name}</span>
-                    <strong>{rubles.format(price)}</strong>
-                  </li>
-                ))}
+                {dishes.map(({ name, price }) => {
+                  const offer = offersByDish.get(name);
+                  const salePrice = offer
+                    ? Math.max(1, Math.round(price * (1 - offer.discount / 100)))
+                    : null;
+                  return (
+                    <li key={name} className={offer ? "is-sale" : undefined}>
+                      <span>{name}</span>
+                      {offer ? (
+                        <span className="venue-dish-price">
+                          <s>{rubles.format(price)}</s>
+                          <strong>{rubles.format(salePrice)}</strong>
+                          <span className="venue-sale-badge">−{offer.discount}%</span>
+                        </span>
+                      ) : (
+                        <strong>{rubles.format(price)}</strong>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p>
@@ -441,6 +465,8 @@ function App({ onRoleChange }) {
   const [origin, setOrigin] = useState(null);
   const [menus, setMenus] = useState(null);
   const [menuError, setMenuError] = useState(false);
+  const [saleData, setSaleData] = useState(null);
+  const [saleEnabled] = useSaleEnabled();
   const [pickingOrigin, setPickingOrigin] = useState(false);
   const demoPosition = useRef(INITIAL_MINUTE);
   const playhead = useRef(null);
@@ -474,6 +500,15 @@ function App({ onRoleChange }) {
       .catch(() => {
         if (!controller.signal.aborted) setMenuError(true);
       });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSaleData(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setSaleData(result);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, []);
   const peak = useMemo(() => firstPeak(history, day, rowsFor), [history, day]);
@@ -559,6 +594,12 @@ function App({ onRoleChange }) {
     [history, day, minute],
   );
   const lagWarmth = useMemo(() => lunchLagWarmth(history, day, minute), [history, day, minute]);
+  const offersByPoint = useMemo(() => {
+    if (!saleData || !saleEnabled) return {};
+    return Object.fromEntries(
+      POINTS.map(({ id }) => [id, saleOffers(saleData, id, day, minute)]),
+    );
+  }, [saleData, saleEnabled, day, minute]);
   const routes = useMemo(() => walkingRoutes(origin), [origin]);
   const arrival = useMemo(() => {
     const result = {};
@@ -680,6 +721,7 @@ function App({ onRoleChange }) {
             arrival={selection ? arrival[selection.id] : null}
             menus={menus}
             menuError={menuError}
+            offers={selection && !selection.place ? offersByPoint[selection.id] ?? [] : []}
           />
         </div>
       </section>
@@ -692,6 +734,7 @@ function App({ onRoleChange }) {
         routes={routes}
         origin={origin}
         onSelect={selectFromList}
+        offersByPoint={offersByPoint}
       />
     </main>
     </>
